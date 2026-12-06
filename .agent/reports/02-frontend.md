@@ -1,57 +1,41 @@
-# REPORT — Agente 02: Frontend / PWA (Sprint S1)
+# REPORT — Agente 02: Frontend / PWA (Sprint S2)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S1
+- Sprint: S2
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `src/app/page.tsx` | eliminado | Boilerplate eliminado para resolver `/` desde `(dashboard)/page.tsx` |
-| `public/manifest.json` | creado | Manifiesto PWA instalable (`short_name: "Mis Clases"`, `#3B82F6`, `#F8FAFC`) |
-| `public/sw.js` | creado | Service Worker minimalista; excluye mutaciones y rutas `supabase.co` / `/auth/` |
-| `public/icons/icon-192.svg` | creado | Icono PWA 192×192 |
-| `public/icons/icon-512.svg` | creado | Icono PWA 512×512 |
-| `src/middleware.ts` | modificado | `config.matcher` actualizado para excluir `manifest.json` y `sw.js`, manteniendo `getUser()` |
-| `src/app/globals.css` | modificado | Eliminado `prefers-color-scheme: dark`; modo diurno `#F8FAFC` / `#0F172A` y tipografía del sistema |
-| `src/app/PwaRegister.tsx` | creado | Registro cliente de `/sw.js` con guarda SSR |
-| `src/app/layout.tsx` | modificado | `lang="es"`, `metadata` PWA, `viewport.themeColor: '#3B82F6'`, `<PwaRegister />` |
-| `src/app/(auth)/login/actions.ts` | creado | Server Actions `loginAction` (con `LoginSchema.safeParse`) y `signOutAction` |
-| `src/features/auth/components/LoginForm.tsx` | creado | Formulario de login en español con validación cliente `LoginSchema`, `min-h-12`, sin Supabase |
-| `src/app/(auth)/login/page.tsx` | creado | Página de inicio de sesión estática de alto contraste |
-| `src/shared/ui/SyncStatusBadge.tsx` | creado | Badge reactivo verde/ámbar con eventos `gd:offline-queue-count` y `gd:offline-queue-flush`, sin Supabase |
-| `src/app/(dashboard)/OfflineQueueBridge.tsx` | creado | Puente cliente con `offlineQueue` (conteo, suscripción, `online` y `flush()`) |
-| `src/app/(dashboard)/LogoutButton.tsx` | creado | Limpia `offlineQueue`, claves `gd_*` en `localStorage` y llama `signOutAction` |
-| `src/app/(dashboard)/layout.tsx` | creado | Layout síncrono compatible con `cacheComponents: true` con header, navegación, `SyncStatusBadge` y `LogoutButton` |
-| `src/app/(dashboard)/actions.ts` | creado | Server Actions `crearGrupoAction`, `crearCargaAction`, `cambiarEstadoCargaAction`, `importarEstudiantesAction`, `obtenerEstudiantesGrupoAction` |
-| `src/app/(dashboard)/page.tsx` | creado | Carga sesión (`getUser()`) y `obtenerResumenDashboard()` dentro de `<Suspense>` |
-| `src/features/carga-academica/components/types.ts` | creado | Contratos de tipos UI puros sin dependencias de Supabase |
-| `src/features/carga-academica/components/TarjetaCargaAcademica.tsx` | creado | Tarjeta con borde izquierdo `6px` por `color_hex`, grado y conteo de estudiantes |
-| `src/features/carga-academica/components/EstadoVacioOnboarding.tsx` | creado | Onboarding guiado de 3 pasos para docente |
-| `src/features/carga-academica/components/GestorGruposPanel.tsx` | creado | Creación y listado de grupos (`4°`, `5°`) validado con `GrupoSchema` |
-| `src/features/carga-academica/components/GestorMateriasPanel.tsx` | creado | Creación con paleta `color_hex` y archivado/reactivación (`activa`) de materias |
-| `src/features/carga-academica/components/PegadoInteligenteEstudiantes.tsx` | creado | Pegado desde Excel/Word con vista previa numerada `#1..#N`, `parseEstudiantesPegados` y `ListaImportacionSchema` |
-| `src/features/carga-academica/components/ConsolaDashboardClient.tsx` | creado | Orquestación de tarjetas activas y pestañas de configuración del aula |
+| `src/features/carga-academica/components/TarjetaCargaAcademica.tsx` | modificado | Agregado `<Link href={\`/clase/\${carga.id}\`}>` táctil (`min-h-12 rounded-xl bg-[#3B82F6] text-white font-semibold`) manteniendo borde izquierdo `6px` con `color_hex`, badge de grado y conteo de estudiantes. |
+| `src/app/(dashboard)/OfflineQueueBridge.tsx` | modificado | Despacha `CustomEvent('gd:offline-queue-flushed', { detail: result })` cuando `offlineQueue.flush()` termina con `result.ok > 0`. |
+| `src/features/asistencia/components/types.ts` | creado | Tipos UI puros (`EstadoAsistenciaUI`, `CategoriaObservacionUI`, `EstudianteSalonItem`, `ResumenConteosSalon`, `ObservacionSalonItem`, `CargaSalonInfo`, `AccionSalonResultado`, `SalonAcciones`) sin imports de Supabase. |
+| `src/features/asistencia/components/FilaEstudianteAsistencia.tsx` | creado | Tarjeta táctil por estudiante con `#numero_lista`, `nombre_completo`, selector `min-h-12` de 4 estados (`PRESENTE`, `AUSENTE`, `TARDANZA`, `EXCUSA`), campo + confirmación rápida para `observacion_excusa` y botón `min-h-12` `"Observación"`. |
+| `src/features/asistencia/components/VistaSalonClase.tsx` | creado | Vista salón con regreso a `/`, encabezado con borde `6px` en `color_hex`, badge de grado, `<input type="date">` navegando a `/clase/[asignacionId]?fecha=...`, etiqueta `formatearFechaAulaLegible`, pills compactos (Total, Presentes, Novedades), pase de lista por excepción con estado optimista y 1 acción primaria `#3B82F6` (`Guardar pase de lista`), integrando `ListaObservacionesDia` y `ObservacionRapidaSheet`. |
+| `src/features/observador/components/ObservacionRapidaSheet.tsx` | creado | Bottom-sheet accesible (`role="dialog"`, `aria-modal="true"`), 5 categorías (`min-h-12`), `<textarea>` validada en vivo con `ObservacionSchema.safeParse()`, dictado por voz Web Speech API (`lang = 'es-CO'`, tipado estricto sin `any`, `useSyncExternalStore` SSR-safe) y botón primario `"Guardar observación"`. |
+| `src/features/observador/components/ListaObservacionesDia.tsx` | creado | Lista observaciones activas (`anulada === false`) con categoría, estudiante, fecha/hora en `America/Bogota` y botón `"Anular"` (`min-h-12`) con confirmación en línea validada vía `AnularObservacionSchema.safeParse()`. |
+| `src/app/(dashboard)/clase/[asignacionId]/actions.ts` | creado | Server Actions (`'use server'`) validadas con Zod (`safeParse`) y `supabase.auth.getUser()`: `registrarAsistenciaEstudianteAction`, `guardarPaseListaAction`, `crearObservacionRapidaAction` y `anularObservacionAction` con `revalidatePath`. |
+| `src/app/(dashboard)/clase/[asignacionId]/SalonClaseBridge.tsx` | creado | Bridge `'use client'` con respaldo offline (`encolarAsistenciaOffline`, `encolarObservacionRapidaOffline`, `encolarAnulacionObservacionOffline`) ante `navigator.onLine === false` o error de red, retornando éxito optimista (`modoOffline: true`) y escuchando `gd:offline-queue-flushed` para `router.refresh()`. |
+| `src/app/(dashboard)/clase/[asignacionId]/page.tsx` | creado | Server Component Next.js 16 con `await params`, `await searchParams`, `supabase.auth.getUser()`, cálculo de `fechaOperativa` en `America/Bogota`, carga paralela de contexto y observaciones, y tarjeta de error en español sin filtrar detalles sensibles. |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `npx next typegen` | ✅ | `Types generated successfully` (exit 0) |
-| `npm run build` | ✅ | Compilado y prerenderizado con `cacheComponents: true` y `partialPrefetching: true` (`◐ /`, `○ /login`, exit 0) |
-| `npx tsc --noEmit` | ✅ | 0 errores tras la última edición (exit 0) |
-| `npm run lint` | ✅ | 0 errores ni warnings de ESLint tras la última edición (exit 0) |
-| `Select-String` aislamiento (`components/` y `shared/ui/`) | ✅ | `OK: Cero imports de supabase y cero clases dark: en components/ y shared/ui/` (exit 0) |
-| `Select-String` `\bdark:` en `src/` | ✅ | `OK: Cero clases dark: en todo src/` (exit 0) |
+| `npx tsc --noEmit` | ✅ | Exit code `0`, 0 errores de TypeScript. |
+| `npm run lint` | ✅ | `> eslint`, exit code `0`, 0 errores ni advertencias. |
+| `npm run build` | ✅ | `next build` exit code `0`; compilado y generada ruta dinámica `ƒ /clase/[asignacionId]`. |
+| `Select-String` en `src/features/*/components`, `src/shared/ui` y `src` | ✅ | `SUPA_IN_COMPONENTS=0`, `BAD_PATTERNS=0` (sin `supabase` en UI/components, sin `dark:*`, sin `toISOString().slice(0, 10)`, sin `any`, sin `SERVICE_ROLE`, sin `getSession(`). `git status --short next.config.ts package.json` limpio. |
 
 ## Checks del Gate
-- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan con 0 errores tras el último cambio.
-- [x] Cero imports de `@supabase/supabase-js` o `@/shared/supabase/*` en `src/features/*/components/` y `src/shared/ui/`.
-- [x] Modo diurno obligatorio (`#F8FAFC`, `#0F172A`), cero clases `dark:*` y cero KPIs decorativos.
-- [x] Compatibilidad verificada con `cacheComponents: true` y `partialPrefetching: true` (`layout.tsx` síncrono y `DashboardContenido` dentro de `<Suspense>`).
-- [x] PWA instalable (`manifest.json`, iconos SVG 192/512, `sw.js` sin cachear mutaciones/Supabase/auth, `matcher` actualizado).
+- [x] Enlace táctil `<Link href="/clase/...">` integrado en `TarjetaCargaAcademica.tsx`.
+- [x] `OfflineQueueBridge.tsx` emite `gd:offline-queue-flushed` cuando `result.ok > 0`.
+- [x] Vista Salón (`/clase/[asignacionId]`) valida `getUser()`, resuelve `params`/`searchParams` con `await`, usa `fechaAula.ts` (`America/Bogota`) y maneja errores sin filtrar detalles sensibles.
+- [x] Resiliencia offline en `SalonClaseBridge.tsx` para asistencia individual, pase de lista en lote, observación rápida y anulación.
+- [x] Cero imports de Supabase en `src/features/*/components/` y `src/shared/ui/`, cero `any` (incluida Web Speech API), cero `dark:*`, cero `toISOString().slice(0, 10)`, `next.config.ts` y `package.json` intactos.
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` en verde tras la última edición.
 
 ## Blockers / Hallazgos
-- `next/font/google` (`Geist` / `Geist_Mono`) en el boilerplate original fallaba en `npm run build` dentro del entorno sin salida a `fonts.googleapis.com`; se reemplazó por tipografía del sistema en `src/app/layout.tsx` y `src/app/globals.css`, mejorando además la resiliencia offline de la PWA.
+- Ninguno.
 
 ## Próximo paso
-- Lanzar Agente 03 (`03-security`) para auditar autenticación, RLS, middleware y aislamiento de rutas.
+- Lanzar Agente 03 (`03-security`) para auditoría de seguridad sobre los Server Actions, rutas y políticas de acceso del Sprint S2.

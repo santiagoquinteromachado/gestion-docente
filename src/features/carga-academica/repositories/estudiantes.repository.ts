@@ -12,6 +12,7 @@ export function createEstudiantesRepository(supabase: SupabaseClient<Database>) 
   return {
     async listByGrupo(
       grupoId: string,
+      docenteId: string,
       options?: { soloActivos?: boolean },
     ): Promise<EstudianteRow[]> {
       const soloActivos = options?.soloActivos ?? true;
@@ -19,6 +20,7 @@ export function createEstudiantesRepository(supabase: SupabaseClient<Database>) 
         .from('estudiantes')
         .select('*')
         .eq('grupo_id', grupoId)
+        .eq('docente_id', docenteId)
         .order('numero_lista', { ascending: true });
 
       if (soloActivos) {
@@ -33,6 +35,7 @@ export function createEstudiantesRepository(supabase: SupabaseClient<Database>) 
 
     async countByGrupoIds(
       grupoIds: string[],
+      docenteId: string,
     ): Promise<Record<string, number>> {
       const conteo: Record<string, number> = {};
       for (const id of grupoIds) {
@@ -47,6 +50,7 @@ export function createEstudiantesRepository(supabase: SupabaseClient<Database>) 
         .from('estudiantes')
         .select('grupo_id')
         .in('grupo_id', grupoIds)
+        .eq('docente_id', docenteId)
         .eq('activo', true);
 
       if (error) throw error;

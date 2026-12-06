@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S1` |
+| Sprint activo | `S2` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -31,8 +31,8 @@
 |---|---|---|---|---|---|---|
 | `auth` | ✅ | — | — | ✅ | ✅ | S1 |
 | `carga-academica` | ✅ | ✅ | ✅ | ✅ | ✅ | S1 |
-| `asistencia` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2 |
-| `observador` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2–S3 |
+| `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
+| `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S3 |
 | `planeacion` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S3 |
 | `auditoria` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S4–S5 |
 
@@ -43,6 +43,9 @@
 - `[AGENTE-00]` Soft delete en observaciones (`anulada = true`) y archivo de materias (`activa = false`).
 - `[AGENTE-00]` Sin `SERVICE_ROLE_KEY`; seguridad delegada 100% a RLS + `getUser()`.
 - `[ORQUESTADOR-S1]` Se instaló `vite` (`devDependencies`, `--legacy-peer-deps`) para satisfacer el `peerDependency` obligatorio de `vitest@5.1.2` y habilitar `npx vitest run`.
+- `[S2-REGLA]` Defensa en profundidad: `.eq('docente_id', docenteId)` obligatorio en toda lectura/mutación por `id`, `asignacion_id` o `grupo_id`.
+- `[S2-REGLA]` Fechas operativas `YYYY-MM-DD` calculadas en `America/Bogota` (`Intl.DateTimeFormat`), prohibido `toISOString().slice(0, 10)`.
+- `[S2-REGLA]` `next.config.ts` sin `cacheComponents` ni `partialPrefetching` para compatibilidad de despliegue en Vercel.
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database } from '@/shared/supabase/types';
+import { parseOrThrow, requireDocenteId } from '@/shared/utils/serviceHelpers';
 import {
   createCargaRepository,
   type CargaAcademicaRow,
@@ -30,36 +31,6 @@ export type ResumenDashboardS1 = {
 
 const GrupoIdSchema = z.uuid('El identificador del grupo no es válido.');
 
-function formatZodIssues(error: z.ZodError): string {
-  return error.issues.map((issue) => issue.message).join(' ');
-}
-
-function parseOrThrow<TSchema extends z.ZodType>(
-  schema: TSchema,
-  input: unknown,
-): z.infer<TSchema> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) {
-    throw new Error(formatZodIssues(parsed.error));
-  }
-  return parsed.data;
-}
-
-async function requireDocenteId(
-  supabase: SupabaseClient<Database>,
-): Promise<string> {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error('Sesión no válida o expirada. Inicia sesión nuevamente.');
-  }
-
-  return user.id;
-}
-
 export function createCargaAcademicaService(
   supabase: SupabaseClient<Database>,
 ) {
@@ -71,7 +42,7 @@ export function createCargaAcademicaService(
     grupoId: string,
     docenteId: string,
   ): Promise<GrupoRow> {
-    const grupo = await gruposRepo.findById(grupoId);
+    const grupo = await gruposRepo.findById(grupoId, docenteId);
     if (!grupo || grupo.docente_id !== docenteId) {
       throw new Error('El grupo no existe o no pertenece al docente.');
     }
@@ -89,7 +60,7 @@ export function createCargaAcademicaService(
 
       const grupoIds = grupos.map((grupo) => grupo.id);
       const conteoEstudiantesPorGrupo =
-        await estudiantesRepo.countByGrupoIds(grupoIds);
+        await estudiantesRepo.countByGrupoIds(grupoIds, docenteId);
 
       return {
         docenteId,
@@ -128,12 +99,12 @@ export function createCargaAcademicaService(
       const datos = parseOrThrow(CambiarEstadoCargaSchema, input);
       const docenteId = await requireDocenteId(supabase);
 
-      const carga = await cargaRepo.findById(datos.id);
+      const carga = await cargaRepo.findById(datos.id, docenteId);
       if (!carga || carga.docente_id !== docenteId) {
         throw new Error('La materia no existe o no pertenece al docente.');
       }
 
-      return cargaRepo.setActiva(datos.id, datos.activa);
+      return cargaRepo.setActiva(datos.id, docenteId, datos.activa);
     },
 
     async importarEstudiantes(input: unknown): Promise<EstudianteRow[]> {
@@ -159,7 +130,7 @@ export function createCargaAcademicaService(
 
       await assertGrupoDelDocente(idValido, docenteId);
 
-      return estudiantesRepo.listByGrupo(idValido);
+      return estudiantesRepo.listByGrupo(idValido, docenteId);
     },
   };
 }

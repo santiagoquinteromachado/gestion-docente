@@ -35,11 +35,30 @@ export function createCargaRepository(supabase: SupabaseClient<Database>) {
       return data ?? [];
     },
 
-    async findById(id: string): Promise<CargaAcademicaRow | null> {
+    async findById(
+      id: string,
+      docenteId: string,
+    ): Promise<CargaAcademicaRow | null> {
       const { data, error } = await supabase
         .from('carga_academica')
         .select('*')
         .eq('id', id)
+        .eq('docente_id', docenteId)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data;
+    },
+
+    async findByIdWithGrupo(
+      id: string,
+      docenteId: string,
+    ): Promise<CargaConGrupo | null> {
+      const { data, error } = await supabase
+        .from('carga_academica')
+        .select('*, grupo:grupos(id, nombre, anio_lectivo)')
+        .eq('id', id)
+        .eq('docente_id', docenteId)
         .maybeSingle();
 
       if (error) throw error;
@@ -57,11 +76,16 @@ export function createCargaRepository(supabase: SupabaseClient<Database>) {
       return data;
     },
 
-    async setActiva(id: string, activa: boolean): Promise<CargaAcademicaRow> {
+    async setActiva(
+      id: string,
+      docenteId: string,
+      activa: boolean,
+    ): Promise<CargaAcademicaRow> {
       const { data, error } = await supabase
         .from('carga_academica')
         .update({ activa })
         .eq('id', id)
+        .eq('docente_id', docenteId)
         .select()
         .single();
 

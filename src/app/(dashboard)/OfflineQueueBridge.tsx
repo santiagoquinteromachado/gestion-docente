@@ -34,15 +34,26 @@ export function OfflineQueueBridge() {
       }
     });
 
+    const flushAndNotify = async () => {
+      const result = await offlineQueue.flush();
+      if (activo && result.ok > 0) {
+        window.dispatchEvent(
+          new CustomEvent('gd:offline-queue-flushed', {
+            detail: result,
+          }),
+        );
+      }
+    };
+
     const handleFlush = () => {
-      void offlineQueue.flush();
+      void flushAndNotify();
     };
 
     window.addEventListener('gd:offline-queue-flush', handleFlush);
     window.addEventListener('online', handleFlush);
 
     if (typeof navigator !== 'undefined' && navigator.onLine) {
-      void offlineQueue.flush();
+      void flushAndNotify();
     }
 
     return () => {

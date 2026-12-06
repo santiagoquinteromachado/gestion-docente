@@ -1,36 +1,43 @@
-# REPORT — Agente 03: Security / RLS Auditor (Sprint S1)
+# REPORT — Agente 03: Security / RLS Auditor (Sprint S2)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S1
+- Sprint: S2
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `.agent/reports/03-security.md` | creado | Informe de auditoría de seguridad, RLS, middleware, aislamiento de capas y cierre de sesión para Sprint S1. (`src/`, `public/` y `supabase/` intactos en modo solo lectura; no se creó `supabase/storage_policies.sql` por corresponder a Sprint 3+). |
+| `.agent/reports/03-security.md` | modificado | Informe de auditoría de seguridad y RLS para Sprint S2 (solo lectura sobre `src/`, `public/`, `supabase/`, `next.config.ts` y `package.json`). |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `Get-ChildItem -Path src, public -Recurse -File \| Select-Object -ExpandProperty FullName` | ✅ | Inventario completo de archivos en `src/` y `public/` sin acceder a `.env*`. |
-| `Get-ChildItem -Path src, public -Recurse -File \| Select-String -Pattern "SERVICE_ROLE_KEY\|sb_secret_\|\.env\.local\|getSession\|supabase\.co\|eyJ"` | ✅ | 0 ocurrencias de `SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local` o tokens JWT (`eyJ`). 1 coincidencia en comentario (`src/middleware.ts:29`) y 1 exclusión de caché en SW (`public/sw.js:46`). |
-| `Get-ChildItem -Path src\features, src\shared\ui -Recurse -File -ErrorAction SilentlyContinue \| Select-String -Pattern "shared/supabase\|@supabase"` | ✅ | 0 imports en `src/features/*/components/` y `src/shared/ui/`. Coincidencias únicamente en `repositories/` y `services/` (`carga-academica`). |
-| `Get-ChildItem -Path src, public -Recurse -File \| Select-String -Pattern "localStorage\|sessionStorage\|indexedDB\|dangerouslySetInnerHTML\|process\.env"` | ✅ | `process.env` limitado a `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en `middleware.ts`, `client.ts` y `server.ts`. `localStorage` únicamente en `offlineQueue.ts` y `LogoutButton.tsx` (limpieza `gd_*`) con guarda SSR. |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE_KEY\|sb_secret_\|\.env\.local\|getSession\(\)\|toISOString\(\)\.slice\(0,\s*10\)\|toISOString\(\)\.slice\(0,10\)"` | ✅ | 0 coincidencias en `src/` (exit code `0`). |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "toISOString\|eyJ\|Bearer\s+"` | ✅ | 0 tokens quemados; las 4 llamadas a `toISOString()` corresponden únicamente a timestamps `created_at` / `updated_at`. |
+| `Get-ChildItem -Path src\features\*\components, src\shared\ui -Recurse -File -ErrorAction SilentlyContinue \| Select-String -Pattern "shared/supabase\|@supabase/"` | ✅ | 0 coincidencias en componentes UI y `src/shared/ui/` (aislamiento de capas cumplido). |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "\.delete\("` | ✅ | Solo `asistencia.repository.ts` (líneas 64 y 85, con `.eq('docente_id', docenteId)`), `offlineQueue.ts` (`listeners.delete`) y `offlineQueue.test.ts` (`store.delete`). Cero `.delete()` en `observador`. |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "cacheComponents\|partialPrefetching"` | ✅ | 0 coincidencias en `src/` (y `next.config.ts` verificado limpio). |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "navigator\.\|window\.\|SpeechRecognition\|webkitSpeechRecognition\|localStorage\|indexedDB"` | ✅ | Todos los accesos a APIs de navegador están protegidos con `typeof window !== 'undefined'` / `typeof navigator !== 'undefined'`, `useEffect` o `useSyncExternalStore`. |
 
 ## Checks del Gate
-- [x] **Secretos y credenciales:** 0 ocurrencias de `SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local` ni tokens/secretos quemados en `src/` y `public/`. No se leyó ni listó ningún `.env*`.
-- [x] **Auth en servidor (`getUser` vs `getSession`):** `src/middleware.ts` (`L30-L32`), `src/app/(dashboard)/page.tsx` (`L39-L41`), `src/app/(dashboard)/actions.ts` (`L41-L44`) y `src/features/carga-academica/services/carga-academica.service.ts` (`L51-L54`) validan la sesión exclusivamente con `supabase.auth.getUser()`. 0 llamadas a `getSession()` en servidor.
-- [x] **Middleware y rutas PWA:** `src/middleware.ts` redirige a `/login` si `!user` (`L36-L40`), redirige a `/` si `user` visita `/login` (`L42-L46`), y su `config.matcher` (`L52-L56`) permite `manifest.json`, `sw.js`, `favicon.ico`, `_next/static`, `_next/image` e imágenes sin exponer rutas privadas.
-- [x] **Aislamiento de capas:** `src/features/*/components/` (`auth`, `carga-academica`) y `src/shared/ui/` tienen 0 imports de `src/shared/supabase/*`, `@/shared/supabase/*` o `@supabase/*`.
-- [x] **Validación en frontera y `docente_id`:** `loginAction` (`LoginSchema.safeParse`), todas las acciones en `src/app/(dashboard)/actions.ts` (`GrupoSchema`, `CargaAcademicaSchema`, `CambiarEstadoCargaSchema`, `ImportarEstudiantesPayloadSchema`, `GrupoIdSchema` vía `safeParse`) y `carga-academica.service.ts` (`parseOrThrow` con `safeParse`) validan las entradas. `docente_id` se obtiene exclusivamente desde `supabase.auth.getUser()` (`requireDocenteId`), nunca desde el cliente, y el servicio verifica pertenencia (`assertGrupoDelDocente`, `carga.docente_id !== docenteId`).
-- [x] **Logout y caché local:** `src/app/(dashboard)/LogoutButton.tsx` (`L31-L41`) ejecuta `offlineQueue.clear()`, elimina todas las claves `gd_*` de `window.localStorage` con guarda SSR (`L7-L26`) e invoca `signOutAction()` en `src/app/(auth)/login/actions.ts` (`L65-L69`), que ejecuta `supabase.auth.signOut()` y redirige a `/login`. `public/sw.js` solo cachea activos estáticos (`/manifest.json`, `/icons/`, `/_next/static/`) y excluye `/auth/` y `supabase.co`.
-- [x] **RLS y consistencia con `supabase/schema.sql`:** Las consultas en `grupos.repository.ts`, `carga.repository.ts`, `estudiantes.repository.ts` y `carga-academica.service.ts` respetan el modelo `docente_id = auth.uid()` y `estudiantes.repository.ts:70` usa `{ onConflict: 'grupo_id,numero_lista' }`, consistente con `UNIQUE(grupo_id, numero_lista)` en `supabase/schema.sql:33`.
+- [x] **Secretos y patrones prohibidos:** 0 ocurrencias de `SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local`, tokens quemados, `getSession()` y `toISOString().slice(0, 10)` en `src/`.
+- [x] **Defensa en profundidad en repositorios:** `grupos.repository.ts`, `carga.repository.ts`, `estudiantes.repository.ts`, `asistencia.repository.ts` y `observador.repository.ts` encadenan `.eq('docente_id', docenteId)` en todas sus consultas de lectura, actualización y eliminación por `id`, `asignacion_id` o `grupo_id`, e inyectan `docente_id` desde `requireDocenteId` (`getUser()`) en escrituras.
+- [x] **Cola offline (`src/shared/supabase/offlineQueue.ts`):** `flush()` valida sesión mediante `auth.getUser()`, aborta sin mutar si hay error o falta usuario (`{ ok: 0, failed: snapshot.length }`), inyecta `docente_id` desde la sesión en `upsert`/`insert`, y elimina `docente_id` del payload + encadena `.eq('docente_id', docenteId)` en `update`.
+- [x] **Auth en servidor, rutas S2 y Middleware:** `src/middleware.ts` usa `supabase.auth.getUser()`, protege `/clase/[asignacionId]` redirigiendo a `/login` si `!user` y permite pasar `manifest.json`, `sw.js` e iconos SVG. `page.tsx`, `actions.ts`, `asistencia.service.ts` y `observador.service.ts` validan con `getUser()` y `safeParse()` de Zod en frontera, y verifican pertenencia de `asignacion_id` y `estudiante_id`.
+- [x] **Aislamiento de capas:** 0 imports de `src/shared/supabase/*`, `@/shared/supabase/*` o `@supabase/*` en `src/features/*/components/` y `src/shared/ui/`.
+- [x] **Soft delete estricto en `observador`:** `observador.repository.ts` y `observador.service.ts` utilizan `anulada = true` + `motivo_anulacion` (filtrando `anulada = false` al listar) y nunca ejecutan `.delete()` sobre `observaciones`.
+- [x] **Configuración Next.js 16 y SSR:** `next.config.ts` no declara `cacheComponents` ni `partialPrefetching`; `ObservacionRapidaSheet.tsx`, `VistaSalonClase.tsx`, `SalonClaseBridge.tsx`, `OfflineQueueBridge.tsx`, `LogoutButton.tsx`, `PwaRegister.tsx`, `SyncStatusBadge.tsx`, `offlineQueue.ts` y los servicios offline protegen el acceso a `window`, `navigator` y Web Speech API para SSR.
+- [x] **Limpieza de sesión:** `LogoutButton.tsx` ejecuta `offlineQueue.clear()` y limpia las claves `gd_*` de `localStorage` antes de `signOutAction()`.
 
-## Blockers / Hallazgos
+## Hallazgos
 
 | Severidad (ALTA/MEDIA/BAJA) | Archivo:Línea | Hallazgo | Corrección requerida |
 |---|---|---|---|
-| BAJA | `src/features/carga-academica/repositories/carga.repository.ts:60-65` | `setActiva(id, activa)` (al igual que `findById` en `carga.repository.ts:38-43`, `findById` en `grupos.repository.ts:25-30` y `listByGrupo` en `estudiantes.repository.ts:13-32`) filtra por `id` / `grupo_id` sin incluir `.eq('docente_id', docenteId)` directamente en el repositorio. Actualmente está mitigado por RLS (`auth.uid() = docente_id`) y por las validaciones previas en `carga-academica.service.ts` (`assertGrupoDelDocente` y `carga.docente_id !== docenteId`). | Opcional (defensa en profundidad, no bloqueante para S1): aceptar `docenteId` y encadenar `.eq('docente_id', docenteId)` en consultas de mutación/lectura por ID en futuros sprints. |
+| BAJA | `src/shared/supabase/offlineQueue.ts:263-278` y `src/shared/supabase/offlineQueue.ts:136-139` | La validación de `auth.getUser()` y el encadenamiento `.eq('docente_id', docenteId)` en `update` son condicionales (`if (maybeAuth && typeof maybeAuth.getUser === 'function')` y `typeof afterIdFilter.eq === 'function'`) para mantener compatibilidad con mocks S1 en `offlineQueue.test.ts`. En producción `createClient()` siempre provee `auth.getUser()` y `.eq()`, y RLS protege la BD, pero una guarda no fail-closed debilita la invariante si se inyectara un cliente incompleto. | Una vez Agente 04 actualice los mocks de `offlineQueue.test.ts` para incluir `auth.getUser` y `.eq('docente_id', ...)`, exigir `auth.getUser()` y `.eq('docente_id', ...)` de forma incondicional (fail-closed). |
+| BAJA | `src/app/(dashboard)/clase/[asignacionId]/actions.ts:25-30` | `formatearErrorAccion` retorna `error.message` para cualquier `error instanceof Error`. Aunque los errores de PostgREST llegan como objetos planos y caen al mensaje genérico, un `Error` inesperado de runtime podría exponer un mensaje técnico al cliente. | Introducir una clase de error de dominio controlada (p. ej. `DomainError`) o filtrar los mensajes permitidos antes de devolverlos al cliente. |
+
+## Blockers / Hallazgos
+- Sin hallazgos de severidad **ALTA** ni **MEDIA**. Dos observaciones de severidad **BAJA** registradas en la tabla de hallazgos para endurecimiento progresivo.
 
 ## Próximo paso
-- Lanzar Agente 04 (`04-testing`) para ejecutar las pruebas unitarias y de validación con Vitest sobre esquemas Zod, `parseEstudiantesPegados` y `offlineQueue`.
+- Lanzar Agente 04 (`04-testing`) para implementar y ejecutar la suite de pruebas del Sprint S2 (incluyendo esquemas de `asistencia` y `observador`, lógica pura de pase de lista, cola offline con sesión/docente_id y mocks actualizados).

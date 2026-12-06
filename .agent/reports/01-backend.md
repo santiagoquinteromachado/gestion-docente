@@ -1,46 +1,44 @@
-# REPORT — Agente 01: Backend / Supabase (Sprint S1)
+# REPORT — Agente 01: Backend / Supabase (Sprint S2)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S1
+- Sprint: S2
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `src/shared/supabase/types.ts` | creado | Tipado `Database` (`type`, sin `interface` ni `any`) para las 6 tablas (`grupos`, `estudiantes`, `carga_academica`, `asistencias`, `observaciones`, `planeaciones`), `Relationships`, `Views`, `Functions`, 2 ENUMs (`estado_asistencia`, `categoria_observacion`), `CompositeTypes` y auxiliares (`Json`, `Tables`, `TablesInsert`, `TablesUpdate`, `Enums`). |
-| `src/shared/supabase/client.ts` | modificado | Añadido genérico `<Database>` en `createBrowserClient<Database>(...)` preservando la lógica existente. |
-| `src/shared/supabase/server.ts` | modificado | Añadido genérico `<Database>` en `createServerClient<Database>(...)` preservando la lógica existente. |
-| `src/middleware.ts` | modificado | Añadido genérico `<Database>` en `createServerClient<Database>(...)` preservando validación con `getUser()`. |
-| `src/shared/supabase/offlineQueue.ts` | creado | Contrato `QueueOp` y `OfflineQueue`, protección SSR estricta (`typeof window !== 'undefined'`), persistencia en `localStorage` (`gd_offline_queue_v1`), guard de concurrencia en `flush()`, `clear()`, factory `createOfflineQueue` y singleton `offlineQueue`. |
-| `src/features/auth/schemas/login.schema.ts` | creado | `LoginSchema` (`email` con trim + validación de correo, `password` min 6 caracteres) y tipo `LoginInput`. |
-| `src/features/carga-academica/schemas/grupo.schema.ts` | creado | `GrupoSchema` (`nombre` 1..50, `anio_lectivo` entero 2020..2100 default 2026) y tipos `GrupoInput`, `GrupoFormInput`. |
-| `src/features/carga-academica/schemas/carga.schema.ts` | creado | `CargaAcademicaSchema` (`grupo_id`, `materia`, `color_hex` default `#3B82F6`), `CambiarEstadoCargaSchema` (`id`, `activa`) y tipos inferidos. |
-| `src/features/carga-academica/schemas/importar-estudiantes.schema.ts` | creado | `EstudianteImportadoSchema`, `ListaImportacionSchema` (sin `numero_lista` duplicados), `ImportarEstudiantesPayloadSchema` y tipos inferidos. |
-| `src/features/carga-academica/services/parseEstudiantesPegados.ts` | creado | Función pura `parseEstudiantesPegados(rawText)` para limpiar prefijos de Excel/Word, preservar tildes y `ñ`, numerar secuencialmente, validar cada fila y retornar `filas`, `estudiantesValidos`, `esValido` y `errores`. |
-| `src/features/carga-academica/repositories/grupos.repository.ts` | creado | `createGruposRepository` con `listByDocente`, `findById` y `create`. |
-| `src/features/carga-academica/repositories/carga.repository.ts` | creado | `createCargaRepository` con `listByDocente` (con join a `grupos`), `findById`, `create` y `setActiva` (archivar/reactivar sin borrar). |
-| `src/features/carga-academica/repositories/estudiantes.repository.ts` | creado | `createEstudiantesRepository` con `listByGrupo`, `countByGrupoIds` y `upsertMany` (`onConflict: 'grupo_id,numero_lista'`). |
-| `src/features/carga-academica/services/carga-academica.service.ts` | creado | `createCargaAcademicaService` obteniendo `docente_id` desde `supabase.auth.getUser()`, validando entradas con `safeParse()`, verificando pertenencia del grupo/carga y exponiendo `obtenerResumenDashboard`, `crearGrupo`, `crearCargaAcademica`, `cambiarEstadoCarga`, `importarEstudiantes` y `listarEstudiantesDeGrupo`. |
+| `src/shared/utils/fechaAula.ts` | creado | Exporta `AULA_TIMEZONE = 'America/Bogota'`, `obtenerFechaAulaHoy`, `esFechaAulaValida` (validación de calendario real) y `formatearFechaAulaLegible` (con hora neutra `T12:00:00Z`). |
+| `src/shared/utils/serviceHelpers.ts` | creado | Exporta `FechaAulaSchema`, `formatZodIssues`, `parseOrThrow` y `requireDocenteId` (vía `supabase.auth.getUser()`). |
+| `src/features/carga-academica/repositories/grupos.repository.ts` | modificado | `findById(id, docenteId)` encadena `.eq('id', id).eq('docente_id', docenteId)`. |
+| `src/features/carga-academica/repositories/carga.repository.ts` | modificado | `findById(id, docenteId)`, `findByIdWithGrupo(id, docenteId)` (join `grupos(id, nombre, anio_lectivo)`) y `setActiva(id, docenteId, activa)` encadenan `.eq('id', id).eq('docente_id', docenteId)`. |
+| `src/features/carga-academica/repositories/estudiantes.repository.ts` | modificado | `listByGrupo(grupoId, docenteId, options?)` y `countByGrupoIds(grupoIds, docenteId)` encadenan `.eq('docente_id', docenteId)`. |
+| `src/features/carga-academica/services/carga-academica.service.ts` | modificado | Actualizado para pasar `docenteId` en todas las llamadas a repositorios y reutilizar `parseOrThrow` y `requireDocenteId` desde `src/shared/utils/serviceHelpers.ts`. |
+| `src/shared/supabase/offlineQueue.ts` | modificado | En `flush()`, si el cliente expone `auth.getUser`, valida la sesión una vez al inicio (si hay error o `!user` aborta sin mutar y retorna `{ ok: 0, failed: snapshot.length }`), inyecta `docente_id` en `upsert`/`insert`, limpia `docente_id` del body en `update` (añadiendo `updated_at` si falta en `asistencias`) y encadena `.eq('docente_id', user.id)` si el builder lo soporta. Mantiene retrocompatibilidad con mocks S1 sin `auth.getUser`. |
+| `src/features/asistencia/schemas/asistencia.schema.ts` | creado | Exporta `EstadoAsistenciaSchema`, `FechaAulaSchema`, `RegistroAsistenciaSchema`, `RegistroAsistenciaItemSchema` y `GuardarPaseListaSchema` (sin `estudiante_id` duplicados vía `.superRefine`). |
+| `src/features/asistencia/repositories/asistencia.repository.ts` | creado | `createAsistenciaRepository` con `listarPorAsignacionYFecha`, `upsertExcepcion`, `upsertExcepcionesLote`, `eliminarExcepcion` y `eliminarExcepcionesLote`, todas encadenando `.eq('docente_id', docenteId)` cuando aplica lectura/borrado. |
+| `src/features/asistencia/services/asistencia.service.ts` | creado | Funciones puras `construirListaAsistenciaAula`, `particionarRegistrosAsistencia` y `encolarAsistenciaOffline`; servicio servidor `createAsistenciaService` con `obtenerContextoSalon`, `registrarAsistenciaEstudiante` y `guardarPaseListaPorExcepcion` (asistencia por excepción y validación de pertenencia). |
+| `src/features/observador/schemas/observacion.schema.ts` | creado | Exporta `CategoriaObservacionSchema`, `ObservacionSchema` y `AnularObservacionSchema`. |
+| `src/features/observador/repositories/observador.repository.ts` | creado | `createObservadorRepository` con `listarPorAsignacionYFecha` (`anulada = false`), `findById`, `crearRapida` y `anular` (soft delete `anulada = true`, sin `DELETE` físico), encadenando `.eq('docente_id', docenteId)`. |
+| `src/features/observador/services/observador.service.ts` | creado | `createObservadorService` (`listarObservacionesDelDia`, `crearObservacionRapida`, `anularObservacion`) y helpers offline `encolarObservacionRapidaOffline` (con UUID optimista vía `crypto.randomUUID()`) y `encolarAnulacionObservacionOffline`. |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores ni advertencias de tipado. |
-| `npm run lint` | ✅ | `> gestion-docente@0.1.0 lint` / `> eslint`, exit code `0`, 0 errores. |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE\|sb_secret_\|getSession\("\|:\s*any\b\|\bas\s+any\b"` | ✅ | Exit code `0`, 0 coincidencias encontradas en `src/`. |
+| `npx tsc --noEmit` | ✅ | `TSC_EXIT=0` tras todas las ediciones. |
+| `npm run lint` | ✅ | `> eslint`, `LINT_EXIT=0` sin errores. |
+| `npx vitest run` | ✅ | `4 passed (4)` archivos de prueba, `65 passed (65)` pruebas S1 ejecutadas sin fallos. |
+| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE\|sb_secret_\|getSession\("\|:\s*any\b\|\bas\s+any\b\|toISOString\(\)\.slice"` | ✅ | Exit code `0`, sin coincidencias encontradas en `src/`. |
 
 ## Checks del Gate
-- [x] `src/shared/supabase/types.ts` tipa exactamente las 6 tablas y 2 ENUMs de `supabase/schema.sql` usando `type` (compatible con `@supabase/supabase-js@2.120.0`) y cero `any`.
-- [x] `<Database>` añadido en `src/shared/supabase/client.ts`, `src/shared/supabase/server.ts` y `src/middleware.ts` sin alterar la lógica existente.
-- [x] `src/shared/supabase/offlineQueue.ts` implementa `QueueOp`, `OfflineQueue`, protección SSR, persistencia en `localStorage`, guard de concurrencia en `flush()`, `clear()`, `createOfflineQueue` y `offlineQueue`.
-- [x] Esquemas Zod creados en `src/features/auth/schemas/login.schema.ts` y `src/features/carga-academica/schemas/*` con mensajes claros en español.
-- [x] Parser puro `parseEstudiantesPegados` implementado y validando filas con `EstudianteImportadoSchema` y `ListaImportacionSchema`.
-- [x] Repositorios y servicio de `carga-academica` implementados con inyección de `SupabaseClient<Database>`, obtención de `docente_id` vía `getUser()`, `safeParse()` y verificación de pertenencia.
-- [x] `npx tsc --noEmit` y `npm run lint` completados con 0 errores tras la última edición.
-- [x] Sin acceso a `.env*`, sin `SERVICE_ROLE_KEY`, sin `getSession()`, sin `git commit`/`git push`.
+- [x] `src/shared/utils/fechaAula.ts` calcula fechas operativas en `America/Bogota` con `Intl.DateTimeFormat`, valida fechas calendario reales y evita `toISOString().slice(0, 10)`.
+- [x] Defensa en profundidad aplicada con `.eq('docente_id', docenteId)` en repositorios de `carga-academica`, `asistencia` y `observador`.
+- [x] `src/shared/supabase/offlineQueue.ts` actualizado de forma retrocompatible para S1 y seguro en sesión para S2.
+- [x] Slices `src/features/asistencia/` y `src/features/observador/` implementados con `safeParse()`, `getUser()`, verificación de pertenencia y soporte offline SSR-safe.
+- [x] Cero `any`, sin acceso a `.env*`, sin `SERVICE_ROLE_KEY`, sin `getSession()`, sin modificaciones a zonas prohibidas ni comandos destructivos de Git.
+- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` (65/65) en verde tras la última edición.
 
 ## Blockers / Hallazgos
-- Ninguno. Nota técnica: en `zod@4.6.7`, `z.string().email()` está marcado como `@deprecated` en tipos; se utilizó `.pipe(z.email(...))` tras `.trim()` en `LoginSchema` y `z.uuid(...)` en los esquemas de `carga-academica` para mantener compatibilidad limpia sin advertencias.
+- Ninguno.
 
 ## Próximo paso
-- Lanzar Agente 02 (`02-frontend`) para implementar las vistas y componentes de Login y Consola/Carga Académica (S1) consumiendo los esquemas, `parseEstudiantesPegados`, `offlineQueue` y servicios creados.
+- Lanzar Agente 02 (`02-frontend`) para implementar la UI/UX de Aula en `asistencia` y `observador` (S2) consumiendo los esquemas, servicios, utilidades de fecha y helpers offline creados.

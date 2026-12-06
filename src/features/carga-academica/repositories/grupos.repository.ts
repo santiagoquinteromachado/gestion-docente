@@ -22,11 +22,12 @@ export function createGruposRepository(supabase: SupabaseClient<Database>) {
       return data ?? [];
     },
 
-    async findById(id: string): Promise<GrupoRow | null> {
+    async findById(id: string, docenteId: string): Promise<GrupoRow | null> {
       const { data, error } = await supabase
         .from('grupos')
         .select('*')
         .eq('id', id)
+        .eq('docente_id', docenteId)
         .maybeSingle();
 
       if (error) throw error;

@@ -50,7 +50,7 @@
 - [x] `.agent/reports/05-qa-integration.md` incluye propuesta de Conventional Commit
 
 **Checks Humanos (Validación del usuario para cerrar S1):**
-- [ ] Iniciar sesión con usuario de prueba en `http://localhost:3000/login`
-- [ ] Crear grupos `4°` y `5°`, pegar lista real de estudiantes y crear materias con colores distintos
-- [ ] Instalar la PWA en el celular de la docente y validar legibilidad/tamaño de botones
-- [ ] Ejecutar `git diff` y `git commit` manualmente antes de cambiar `Sprint activo` a `S2`
+- [x] Iniciar sesión con usuario de prueba en `http://localhost:3000/login`
+- [x] Crear grupos `4°` y `5°`, pegar lista real de estudiantes y crear materias con colores distintos
+- [x] Instalar la PWA en el celular de la docente y validar legibilidad/tamaño de botones
+- [x] Ejecutar `git diff` y `git commit` manualmente antes de cambiar `Sprint activo` a `S2`

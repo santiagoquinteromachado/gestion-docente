@@ -1,0 +1,48 @@
+# CONTEXT — Memoria Compartida del Proyecto
+
+## 1. Estado Global
+| Campo | Valor |
+|---|---|
+| Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
+| Sprint activo | `S1` |
+| Fase actual | `SPRINT_DONE` |
+| Último agente completado | `05-qa-integration` |
+| Blocker activo | `ninguno` |
+
+**Fases por sprint:** `FASE_0` → `FASE_1` (backend) → `FASE_2` (frontend) → `FASE_3` (security) → `FASE_4` (testing) → `FASE_5` (QA) → `SPRINT_DONE`.
+
+## 2. Entorno Confirmado
+- Next.js App Router (`src/` dir) + TypeScript `strict: true` + Tailwind CSS.
+- Gestor de paquetes: `npm` / `npx`.
+- Base de datos: **Supabase Cloud** (`supabase/schema.sql` ya ejecutado con 6 tablas, 2 ENUMs, 4 índices parciales y RLS activo).
+- Infraestructura ya existente en el repo:
+  - `.env.local` (configurado localmente — **prohibido leer**)
+  - `src/shared/supabase/client.ts`
+  - `src/shared/supabase/server.ts`
+  - `src/middleware.ts`
+
+## 3. Variables de Entorno Permitidas
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Publishable key)
+- `GEMINI_API_KEY` (solo servidor, a partir de Sprint 5)
+
+## 4. Features por Slice
+| Slice | Schemas | Repositories | Services | Components | Tests | Sprint |
+|---|---|---|---|---|---|---|
+| `auth` | ✅ | — | — | ✅ | ✅ | S1 |
+| `carga-academica` | ✅ | ✅ | ✅ | ✅ | ✅ | S1 |
+| `asistencia` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2 |
+| `observador` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2–S3 |
+| `planeacion` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S3 |
+| `auditoria` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S4–S5 |
+
+## 5. Decisiones Arquitectónicas
+- `[AGENTE-00]` Vertical Slice en `src/features/` + rutas delgadas en `src/app/`.
+- `[AGENTE-00]` Esquemas Zod creados en Fase 1 (Backend) para desbloquear Frontend sin dependencias circulares.
+- `[AGENTE-00]` Asistencia por excepción (`UNIQUE(asignacion_id, estudiante_id, fecha)`).
+- `[AGENTE-00]` Soft delete en observaciones (`anulada = true`) y archivo de materias (`activa = false`).
+- `[AGENTE-00]` Sin `SERVICE_ROLE_KEY`; seguridad delegada 100% a RLS + `getUser()`.
+- `[ORQUESTADOR-S1]` Se instaló `vite` (`devDependencies`, `--legacy-peer-deps`) para satisfacer el `peerDependency` obligatorio de `vitest@5.1.2` y habilitar `npx vitest run`.
+
+## 6. Registro de Blockers
+*(Ninguno por ahora)*

@@ -1,0 +1,7 @@
+# Reglas de Seguridad y Git (Inquebrantables)
+
+1. **Bloqueo total de credenciales:** PROHIBIDO leer, listar, imprimir o modificar `.env`, `.env.local` o cualquier archivo `.env.*` (única excepción permitida: `.env.example`). Solo referencia nombres de variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+2. **Prohibido `SERVICE_ROLE_KEY`:** Esta app opera 100% con la Publishable/Anon Key + Row Level Security (RLS). Jamás declares, importes ni solicites `SUPABASE_SERVICE_ROLE_KEY` ni `sb_secret_*`.
+3. **Autenticación segura en servidor:** En Server Components, Server Actions y `src/middleware.ts`, valida la sesión siempre con `supabase.auth.getUser()`. PROHIBIDO usar `getSession()` para autorizar acceso.
+4. **Base de datos en Supabase Cloud protegida:** Las 6 tablas y sus políticas RLS ya existen en producción/nube. PROHIBIDO ejecutar `supabase start`, `supabase db reset` o comandos destructivos (`DROP TABLE`). Cualquier script SQL nuevo (como Storage) debe ser idempotente (`DROP POLICY IF EXISTS`).
+5. **Control humano de Git:** PROHIBIDO ejecutar `git commit`, `git push`, `git reset` o tocar `.git/`. Cada agente documenta los cambios y el Orquestador propone el comando de commit en formato Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`) para que el usuario lo ejecute manualmente.

@@ -1,23 +1,27 @@
-# REPORT — Agente 05: QA e Integración (Sprint S2.5)
+# REPORT — Agente 05: QA e Integración (Sprint S3)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S2.5 — Rediseño UI AulaClara (Modo Claro Exclusivo)
+- Sprint: S3 — Bandeja de revisión PC (`/pendientes`), Planeación de clases (`/planeacion`), `DomainError` y `offlineQueue` fail-closed
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `.agent/reports/05-qa-integration.md` | modificado | Informe final de QA e integración del Mini-Sprint S2.5: resultados reales de los 4 comandos obligatorios, verificación de integridad sobre capas protegidas, revisión de `.agent/reports/03-security.md`, Checks Humanos visuales y propuesta de Conventional Commit. |
+| `.agent/reports/05-qa-integration.md` | modificado | Informe final de QA e integración del Sprint S3: resumen de integración de los agentes 01–04, resultados reales de los 4 comandos de verificación técnica, barrido de reglas de seguridad y arquitectura AulaClara, Checks Humanos (navegador y Supabase) y propuesta de Conventional Commit. |
 
-## Comandos ejecutados
+## Resumen de integración (Agentes 01 a 04)
+- **Agente 01 (`01-backend`)**: Implementó `src/shared/errors/DomainError.ts` (`DomainError`, `isDomainError`, `toSafeUserMessage`), lo integró en `serviceHelpers.ts` y los servicios de dominio (`carga-academica`, `asistencia`, `observador`, `planeacion`), endureció `src/shared/supabase/offlineQueue.ts` en modo *fail-closed* (`auth.getUser()` y `.eq('docente_id', docenteId)` obligatorios), completó la bandeja PC de `observador` y creó el slice `planeacion` (`schemas`, `repositories`, `services`).
+- **Agente 02 (`02-frontend`)**: Adoptó `toSafeUserMessage` en todas las Server Actions de `(dashboard)`, `clase/[asignacionId]`, `pendientes` y `planeacion`; actualizó `Sidebar` (5 destinos) y `BottomNav` (4 destinos) con `AulaIcons`; integró `BandejaPendientesPanel` en `/` (escritorio) + enlace móvil y vista `/pendientes` (`BandejaRevisionPcView`); y construyó `/planeacion` (`PlaneacionView`, `TarjetaPlaneacion`, `FormularioPlaneacionModal`, `PlaneacionBridge`) con respaldo en `offlineQueue` para el cambio de `ejecutada`.
+- **Agente 03 (`03-security`)**: Auditó el Sprint S3 cerrando los 2 hallazgos BAJA de S2 (`DomainError`/`toSafeUserMessage` y `offlineQueue.ts` *fail-closed*), confirmó defensa en profundidad (`.eq('docente_id', docenteId)`) en `observador` y `planeacion`, verificó 0 hallazgos ALTA/MEDIA/BAJA y creó `supabase/storage_policies.sql` idempotente para los buckets privados `'guias'` y `'evidencias'`.
+- **Agente 04 (`04-testing`)**: Actualizó `src/shared/supabase/offlineQueue.test.ts` (8 tests S1) al modo *fail-closed* y añadió 4 suites nuevas (`DomainError.test.ts`: 12, `offlineQueue.s3.test.ts`: 8, `observador-bandeja.test.ts`: 12, `planeacion.service.test.ts`: 15), alcanzando 13 archivos y 151 pruebas pasando al 100%.
+
+## Comandos ejecutados (Suite de verificación técnica)
 | Comando | Resultado | Evidencia |
 |---|---|---|
 | `npx tsc --noEmit` | ✅ | Exit code `0` (`EXIT:0`). 0 errores de TypeScript en modo estricto. |
 | `npm run lint` | ✅ | Exit code `0` (`EXIT:0`). `> gestion-docente@0.1.0 lint` / `> eslint`, 0 errores ni advertencias. |
-| `npx vitest run` | ✅ | Exit code `0` (`EXIT:0`). `Test Files  9 passed (9)`, `Tests  104 passed (104)` en `32.77s`. |
-| `npm run build` | ✅ | Exit code `0` (`EXIT:0`, ejecutado con `BypassSandbox: false`). Next.js `16.5.0 (Turbopack)` compilado en `50s`, TypeScript OK en `40s`, `7/7` páginas generadas (`/`, `/_not-found`, `/clase/[asignacionId]`, `/cuenta`, `/gestion`, `/login`). |
-| `git status --short -- "src/features/*/repositories/" "src/features/*/services/" "src/features/*/schemas/" "src/shared/supabase/" "supabase/" "next.config.ts" "package.json" "referencia-diseno/"` | ✅ | Exit code `0`, salida vacía; `0` modificaciones en capas protegidas. |
-| `git status --short` | ✅ | Solo rutas/componentes UI, estilos, configuración de exclusión (`tsconfig.json`, `eslint.config.mjs`, `.gitignore`) y documentación `.agent/` modificados o creados para S2.5. |
+| `npx vitest run` | ✅ | Exit code `0` (`EXIT:0`). `Test Files  13 passed (13)`, `Tests  151 passed (151)` en `29.38s` (`0` fallos, `0` omitidas). |
+| `npm run build` | ✅ | Exit code `0` (`EXIT:0`, ejecutado con `BypassSandbox: false`). Next.js `16.5.0 (Turbopack)` compilado en `10.2s`, TypeScript en `9.0s`, `9/9` páginas estáticas/rutas generadas en `805ms`. |
 
 ### Salidas reales relevantes
 
@@ -42,20 +46,24 @@ Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 
  RUN  v5.1.2 C:/proyectos/gestion-docente
 
- ✓ src/shared/utils/fechaAula.test.ts (8 tests) 83ms
- ✓ src/shared/supabase/offlineQueue.s2.test.ts (4 tests) 944ms
- ✓ src/features/asistencia/services/asistencia.service.test.ts (11 tests) 135ms
- ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 61ms
- ✓ src/features/observador/services/observador.service.test.ts (5 tests) 47ms
- ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 190ms
- ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 37ms
- ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 36ms
- ✓ src/features/observador/schemas/observacion.schema.test.ts (11 tests) 42ms
+ ✓ src/shared/supabase/offlineQueue.s2.test.ts (4 tests) 90ms
+ ✓ src/shared/utils/fechaAula.test.ts (8 tests) 68ms
+ ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 47ms
+ ✓ src/features/planeacion/services/planeacion.service.test.ts (15 tests) 99ms
+ ✓ src/features/asistencia/services/asistencia.service.test.ts (11 tests) 54ms
+ ✓ src/features/observador/services/observador.service.test.ts (5 tests) 48ms
+ ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 30ms
+ ✓ src/features/observador/services/observador-bandeja.test.ts (12 tests) 82ms
+ ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 97ms
+ ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 69ms
+ ✓ src/features/observador/schemas/observacion.schema.test.ts (11 tests) 45ms
+ ✓ src/shared/supabase/offlineQueue.s3.test.ts (8 tests) 49ms
+ ✓ src/shared/errors/DomainError.test.ts (12 tests) 21ms
 
- Test Files  9 passed (9)
-      Tests  104 passed (104)
-   Start at  15:58:31
-   Duration  32.77s (import 86%, tests 9%, transform 3%, worker 2%)
+ Test Files  13 passed (13)
+      Tests  151 passed (151)
+   Start at  17:06:19
+   Duration  29.38s (import 89%, tests 5%, transform 3%, worker 3%)
 
 EXIT:0
 ```
@@ -67,7 +75,7 @@ EXIT:0
 
 ▲ Next.js 16.5.0 (Turbopack)
 - Environments: .env.local
-✓ Running next.config.ts took 194ms
+✓ Running next.config.ts took 231ms
 
 ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
 
@@ -76,11 +84,11 @@ EXIT:0
 
   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
   Creating an optimized production build ...
-✓ Compiled successfully in 50s
+✓ Compiled successfully in 10.2s
   Running TypeScript ...
-  Finished TypeScript in 40s ...
+  Finished TypeScript in 9.0s ...
   Collecting page data using 1 worker ...
-  Generating static pages using 1 worker (7/7) in 1220ms
+  Generating static pages using 1 worker (9/9) in 805ms
   Finalizing page optimization ...
 
 Route (app)
@@ -89,7 +97,9 @@ Route (app)
 ├ ƒ /clase/[asignacionId]
 ├ ƒ /cuenta
 ├ ƒ /gestion
-└ ○ /login
+├ ○ /login
+├ ƒ /pendientes
+└ ƒ /planeacion
 
 
 ƒ Proxy (Middleware)
@@ -100,24 +110,29 @@ Route (app)
 EXIT:0
 ```
 
-## Checks del Gate
-- [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` (`104/104` tests intactos) y `npm run build` pasan en verde (`EXIT:0`).
-- [x] `git status --short -- "src/features/*/repositories/" "src/features/*/services/" "src/features/*/schemas/" "src/shared/supabase/" "supabase/" "next.config.ts" "package.json" "referencia-diseno/"` devuelve salida vacía (`0` cambios en capas protegidas).
-- [x] `.agent/reports/03-security.md` revisado y confirmado con **0 hallazgos de severidad ALTA** (0 ALTA, 0 MEDIA, 0 BAJA).
-- [x] `.agent/reports/02-frontend.md` revisado con la entrega completa de UI AulaClara (`/`, `/gestion`, `/cuenta`, `/clase/[asignacionId]`, `/login`, `src/shared/ui/*`).
-- [x] `.agent/reports/05-qa-integration.md` actualizado para Sprint S2.5 con Checks Humanos visuales y propuesta exacta de Conventional Commit.
+## Verificación de seguridad y arquitectura AulaClara
+| Regla verificada | Método / Alcance | Resultado |
+|---|---|---|
+| Patrones prohibidos (`GEMINI_API_KEY`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()`, `toISOString().slice(0, 10)`) | `Select-String` en `src/**/*.{ts,tsx,css}` | ✅ `0` incumplimientos (`CHECK1_COUNT=0`) |
+| Estética AulaClara modo claro (`dark:*`, `--color-dark-*`, `@custom-variant dark`) | `Select-String` en `src/**/*.{ts,tsx,css}` | ✅ `0` incumplimientos (`CHECK2_COUNT=0`) |
+| Aislamiento UI sin Supabase (`@/shared/supabase/client`, `@/shared/supabase/server`, `@supabase/`) | `Select-String` en 23 archivos `'use client'` (excluyendo `offlineQueue.ts` y tests) | ✅ `0` incumplimientos (`CHECK3_CLIENT_FILES=23 CHECK3_MATCHES=0`) |
+| Vertical Slice sin carpetas raíz prohibidas (`app/`, `components/`, `hooks/`, `services/`, `types/`) | `Test-Path` en raíz del repositorio | ✅ `0` carpetas prohibidas |
+| Políticas idempotentes de Storage y auditoría de seguridad | Existencia de `supabase/storage_policies.sql` + lectura de `.agent/reports/03-security.md` | ✅ Script existente (`Test-Path = True`) y `0` hallazgos ALTA/MEDIA/BAJA |
 
 ## Blockers / Hallazgos
-- **Ningún blocker para el cierre del Mini-Sprint S2.5.**
+- **Ningún blocker para el cierre del Sprint S3.**
 - Advertencias informativas no bloqueantes heredadas de la configuración actual:
   1. `npm run build` muestra la advertencia de Next.js 16.5.0 sobre `middleware` frente a `proxy`.
   2. `npx vitest run` muestra la advertencia de Vite sobre sintaxis ESM en `vitest.config.ts` (`configLoader: 'native'`).
 
-## Checks Humanos (Validación visual sugerida para cerrar S2.5)
-- [ ] Revisar en escritorio (`Sidebar` colapsable) y móvil (`BottomNav`) la navegación de 3 destinos (`Inicio`, `Gestión`, `Cuenta`) y las tipografías `Red Hat Display`, `Commissioner` y `Source Code Pro` en modo claro exclusivo.
-- [ ] Verificar en `/` la cuadrícula pastel 2×2 de grupos (`Tus grupos de hoy · Toca para pasar lista`), en `/gestion` los formularios y pegado inteligente (`#01`, `#02`), y en `/cuenta` las iniciales de la docente (`DocenteAvatar`), `SyncStatusBadge` y cierre de sesión con confirmación.
-- [ ] Verificar en `/clase/[asignacionId]` los chips horizontales de materias activas, buscador de estudiantes sin tildes o por número, guardado inmediato al tocar estado (`Presente`, `Ausente`, `Tardanza`, `Excusa`), barra inferior en vivo y modal de observación rápida con dictado por voz (`es-CO`).
-- [ ] Verificar `/login` con la nueva identidad visual AulaClara y ejecutar `git diff` / `git commit` manualmente.
+## Checks Humanos (Validación en navegador y Supabase para cerrar S3)
+- [ ] **Supabase Storage idempotente:** Abrir el SQL Editor de Supabase Cloud, ejecutar `supabase/storage_policies.sql` (idealmente 2 veces seguidas para comprobar idempotencia) y confirmar la creación de los buckets privados `guias` y `evidencias` junto con las políticas `"Docente gestiona sus guias"` y `"Docente gestiona sus evidencias"`.
+- [ ] **Bandeja PC en escritorio (`/`):** Iniciar sesión en computador de escritorio, verificar el panel lateral derecho `"Observaciones pendientes"` junto a la consola de Inicio (badge ámbar `"N por revisar"` o verde `"Al día"`), hacer clic en `"Formalizar"` en un ítem y confirmar navegación directa a `/pendientes?seleccionar=<id>`.
+- [ ] **Bandeja `/pendientes` en móvil y escritorio:** Probar el acceso móvil desde Inicio hacia `/pendientes`, usar `"Copiar nota rápida al detalle"`, editar el detalle formal, guardar con `"Guardar y marcar revisada"` (y probar `"Guardar borrador"` + anulación lógica con confirmación) verificando que los contadores `"Por revisar (N)"` / `"Formalizadas (M)"` y el badge en `/` se actualizan inmediatamente.
+- [ ] **CRUD de `/planeacion`:** Navegar desde `Sidebar` / `BottomNav` a `/planeacion`, crear una planeación con fecha en `America/Bogota`, objetivo pedagógico y recursos URL (`http`/`https`), verificar filtros por materia/estado y buscador, editar la planeación y probar la eliminación con confirmación en línea.
+- [ ] **Fallback offline de `ejecutada` en `/planeacion`:** Desactivar red en DevTools (modo Offline), pulsar el botón de marcar planeación como `ejecutada`, confirmar el estado optimista / indicador pendiente en `<SyncStatusBadge />`, reactivar red y verificar que al vaciar la cola offline (`gd:offline-queue-flushed`) el estado persiste en Supabase tras recargar.
+- [ ] **Limpieza de errores de dominio vs errores técnicos:** Provocar una validación inválida (ej. descripción formal insuficiente o URL sin protocolo `http`/`https`) y confirmar mensaje claro de dominio en español; simular un fallo técnico de red/BD y verificar que la UI muestre únicamente un mensaje genérico seguro sin exponer trazas, códigos SQL crudos ni detalles internos.
+- [ ] **Cierre de Git manual:** Revisar `git status` y `git diff` y ejecutar el commit manualmente antes de iniciar Sprint S4.
 
 ## Próximo paso
 Revisar manualmente los cambios en el repositorio y ejecutar el commit propuesto en formato Conventional Commits:
@@ -126,5 +141,5 @@ Revisar manualmente los cambios en el repositorio y ejecutar el commit propuesto
 git status
 git diff
 git add .
-git commit -m "style(ui): adaptar diseno AulaClara a consola docente, asistencia y observador"
+git commit -m "feat(s3): bandeja de revision pc, planeacion de clases y endurecimiento offline/errores"
 ```

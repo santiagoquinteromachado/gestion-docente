@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { DomainError } from '@/shared/errors/DomainError';
 import type { Database } from '@/shared/supabase/types';
 import { parseOrThrow, requireDocenteId } from '@/shared/utils/serviceHelpers';
 import {
@@ -44,7 +45,10 @@ export function createCargaAcademicaService(
   ): Promise<GrupoRow> {
     const grupo = await gruposRepo.findById(grupoId, docenteId);
     if (!grupo || grupo.docente_id !== docenteId) {
-      throw new Error('El grupo no existe o no pertenece al docente.');
+      throw new DomainError(
+        'El grupo no existe o no pertenece al docente.',
+        'NOT_FOUND',
+      );
     }
     return grupo;
   }
@@ -101,7 +105,10 @@ export function createCargaAcademicaService(
 
       const carga = await cargaRepo.findById(datos.id, docenteId);
       if (!carga || carga.docente_id !== docenteId) {
-        throw new Error('La materia no existe o no pertenece al docente.');
+        throw new DomainError(
+          'La materia no existe o no pertenece al docente.',
+          'NOT_FOUND',
+        );
       }
 
       return cargaRepo.setActiva(datos.id, docenteId, datos.activa);

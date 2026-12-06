@@ -1,44 +1,41 @@
-# REPORT — Agente 01: Backend / Supabase (Sprint S2)
+# REPORT — Agente 01: Backend / Supabase (Sprint S3)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S2
+- Sprint: S3
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `src/shared/utils/fechaAula.ts` | creado | Exporta `AULA_TIMEZONE = 'America/Bogota'`, `obtenerFechaAulaHoy`, `esFechaAulaValida` (validación de calendario real) y `formatearFechaAulaLegible` (con hora neutra `T12:00:00Z`). |
-| `src/shared/utils/serviceHelpers.ts` | creado | Exporta `FechaAulaSchema`, `formatZodIssues`, `parseOrThrow` y `requireDocenteId` (vía `supabase.auth.getUser()`). |
-| `src/features/carga-academica/repositories/grupos.repository.ts` | modificado | `findById(id, docenteId)` encadena `.eq('id', id).eq('docente_id', docenteId)`. |
-| `src/features/carga-academica/repositories/carga.repository.ts` | modificado | `findById(id, docenteId)`, `findByIdWithGrupo(id, docenteId)` (join `grupos(id, nombre, anio_lectivo)`) y `setActiva(id, docenteId, activa)` encadenan `.eq('id', id).eq('docente_id', docenteId)`. |
-| `src/features/carga-academica/repositories/estudiantes.repository.ts` | modificado | `listByGrupo(grupoId, docenteId, options?)` y `countByGrupoIds(grupoIds, docenteId)` encadenan `.eq('docente_id', docenteId)`. |
-| `src/features/carga-academica/services/carga-academica.service.ts` | modificado | Actualizado para pasar `docenteId` en todas las llamadas a repositorios y reutilizar `parseOrThrow` y `requireDocenteId` desde `src/shared/utils/serviceHelpers.ts`. |
-| `src/shared/supabase/offlineQueue.ts` | modificado | En `flush()`, si el cliente expone `auth.getUser`, valida la sesión una vez al inicio (si hay error o `!user` aborta sin mutar y retorna `{ ok: 0, failed: snapshot.length }`), inyecta `docente_id` en `upsert`/`insert`, limpia `docente_id` del body en `update` (añadiendo `updated_at` si falta en `asistencias`) y encadena `.eq('docente_id', user.id)` si el builder lo soporta. Mantiene retrocompatibilidad con mocks S1 sin `auth.getUser`. |
-| `src/features/asistencia/schemas/asistencia.schema.ts` | creado | Exporta `EstadoAsistenciaSchema`, `FechaAulaSchema`, `RegistroAsistenciaSchema`, `RegistroAsistenciaItemSchema` y `GuardarPaseListaSchema` (sin `estudiante_id` duplicados vía `.superRefine`). |
-| `src/features/asistencia/repositories/asistencia.repository.ts` | creado | `createAsistenciaRepository` con `listarPorAsignacionYFecha`, `upsertExcepcion`, `upsertExcepcionesLote`, `eliminarExcepcion` y `eliminarExcepcionesLote`, todas encadenando `.eq('docente_id', docenteId)` cuando aplica lectura/borrado. |
-| `src/features/asistencia/services/asistencia.service.ts` | creado | Funciones puras `construirListaAsistenciaAula`, `particionarRegistrosAsistencia` y `encolarAsistenciaOffline`; servicio servidor `createAsistenciaService` con `obtenerContextoSalon`, `registrarAsistenciaEstudiante` y `guardarPaseListaPorExcepcion` (asistencia por excepción y validación de pertenencia). |
-| `src/features/observador/schemas/observacion.schema.ts` | creado | Exporta `CategoriaObservacionSchema`, `ObservacionSchema` y `AnularObservacionSchema`. |
-| `src/features/observador/repositories/observador.repository.ts` | creado | `createObservadorRepository` con `listarPorAsignacionYFecha` (`anulada = false`), `findById`, `crearRapida` y `anular` (soft delete `anulada = true`, sin `DELETE` físico), encadenando `.eq('docente_id', docenteId)`. |
-| `src/features/observador/services/observador.service.ts` | creado | `createObservadorService` (`listarObservacionesDelDia`, `crearObservacionRapida`, `anularObservacion`) y helpers offline `encolarObservacionRapidaOffline` (con UUID optimista vía `crypto.randomUUID()`) y `encolarAnulacionObservacionOffline`. |
+| `src/shared/errors/DomainError.ts` | creado | Exporta `DomainErrorCode`, `DomainError` (código por defecto `'DOMAIN_RULE'`), `isDomainError` y `toSafeUserMessage` (mapea `23505` a mensaje seguro y oculta errores técnicos). |
+| `src/shared/utils/serviceHelpers.ts` | modificado | `parseOrThrow` lanza `DomainError(..., 'VALIDATION_ERROR')` y `requireDocenteId` lanza `DomainError(..., 'UNAUTHORIZED')`. |
+| `src/features/carga-academica/services/carga-academica.service.ts` | modificado | Reemplaza `Error` de negocio/pertenencia por `DomainError` preservando mensajes exactos en español. |
+| `src/features/asistencia/services/asistencia.service.ts` | modificado | Reemplaza `Error` de negocio/pertenencia por `DomainError` preservando mensajes exactos en español. |
+| `src/shared/supabase/offlineQueue.ts` | modificado | Endurecimiento fail-closed en `flush()` (exige `auth.getUser` y `user.id` no vacío; de lo contrario aborta sin mutar y retorna `{ ok: 0, failed: snapshot.length }`) y en `runTableMutation` (`docenteId: string` obligatorio, inyección en `upsert`/`insert`, limpieza de `id`/`docente_id` y `.eq('id', id).eq('docente_id', docenteId)` incondicional en `update`). |
+| `src/features/observador/schemas/observacion.schema.ts` | modificado | Agrega `RevisarObservacionPcSchema`, `FiltroBandejaObservacionesSchema` y tipos `RevisarObservacionPcInput`, `RevisarObservacionPcFormInput` y `FiltroBandejaObservacionesInput`. |
+| `src/features/observador/repositories/observador.repository.ts` | modificado | Exporta `ObservacionBandejaRow` y agrega `listarBandejaDocente`, `contarPendientesRevision` y `actualizarRevisionPc` con `.eq('docente_id', docenteId)` y `.eq('anulada', false)`. |
+| `src/features/observador/services/observador.service.ts` | modificado | Adopta `DomainError`, exporta función pura `filtrarObservacionesBandeja` y agrega `obtenerBandejaObservaciones` y `revisarObservacionEnPc` en `createObservadorService`. |
+| `src/features/planeacion/schemas/planeacion.schema.ts` | creado | Exporta `RecursoPlaneacionSchema` (URLs `http`/`https`), `CrearPlaneacionSchema`, `ActualizarPlaneacionSchema`, `CambiarEjecucionPlaneacionSchema`, `EliminarPlaneacionSchema`, tipos inferidos y `normalizarRecursosUrls`. |
+| `src/features/planeacion/repositories/planeacion.repository.ts` | creado | Exporta `PlaneacionRow`, `PlaneacionInsert`, `PlaneacionUpdate`, `PlaneacionConCarga` y `createPlaneacionRepository` con `.eq('docente_id', docenteId)` en todas las lecturas/mutaciones (`listarPorDocente`, `findById`, `create`, `update`, `setEjecutada`, `remove`). |
+| `src/features/planeacion/services/planeacion.service.ts` | creado | Exporta `filtrarPlaneaciones`, `encolarEjecucionPlaneacionOffline` (SSR-safe) y `createPlaneacionService` (`listarPlaneaciones`, `crearPlaneacion`, `actualizarPlaneacion`, `cambiarEjecucionPlaneacion`, `eliminarPlaneacion`) con verificación de pertenencia y `DomainError`. |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | `TSC_EXIT=0` tras todas las ediciones. |
-| `npm run lint` | ✅ | `> eslint`, `LINT_EXIT=0` sin errores. |
-| `npx vitest run` | ✅ | `4 passed (4)` archivos de prueba, `65 passed (65)` pruebas S1 ejecutadas sin fallos. |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE\|sb_secret_\|getSession\("\|:\s*any\b\|\bas\s+any\b\|toISOString\(\)\.slice"` | ✅ | Exit code `0`, sin coincidencias encontradas en `src/`. |
+| `npx tsc --noEmit` | ✅ | Exit code `0`, sin salida de errores. |
+| `npm run lint` | ✅ | `> gestion-docente@0.1.0 lint` / `> eslint`, exit code `0`. |
+| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'GEMINI_API_KEY\|SERVICE_ROLE_KEY\|sb_secret_\|getSession\(\)\|toISOString\(\)\.slice\|\bany\b'` | ✅ | Exit code `0`, salida `0_MATCHES`. |
 
 ## Checks del Gate
-- [x] `src/shared/utils/fechaAula.ts` calcula fechas operativas en `America/Bogota` con `Intl.DateTimeFormat`, valida fechas calendario reales y evita `toISOString().slice(0, 10)`.
-- [x] Defensa en profundidad aplicada con `.eq('docente_id', docenteId)` en repositorios de `carga-academica`, `asistencia` y `observador`.
-- [x] `src/shared/supabase/offlineQueue.ts` actualizado de forma retrocompatible para S1 y seguro en sesión para S2.
-- [x] Slices `src/features/asistencia/` y `src/features/observador/` implementados con `safeParse()`, `getUser()`, verificación de pertenencia y soporte offline SSR-safe.
-- [x] Cero `any`, sin acceso a `.env*`, sin `SERVICE_ROLE_KEY`, sin `getSession()`, sin modificaciones a zonas prohibidas ni comandos destructivos de Git.
-- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` (65/65) en verde tras la última edición.
+- [x] `DomainError`, `isDomainError` y `toSafeUserMessage` implementados y adoptados en `serviceHelpers.ts`, `carga-academica.service.ts`, `asistencia.service.ts`, `observador.service.ts` y `planeacion.service.ts` conservando mensajes S2.
+- [x] `offlineQueue.ts` endurecido con comportamiento fail-closed en `flush()` y `runTableMutation` sin tocar `offlineQueue.test.ts`.
+- [x] Slice `observador` completado con bandeja de revisión PC y filtrado puro en memoria.
+- [x] Slice `planeacion` creado (`schemas`, `repositories`, `services`) sin `GEMINI_API_KEY` y con defensa en profundidad `.eq('docente_id', docenteId)`.
+- [x] Cero `any`, sin acceso a `.env*`, sin `SERVICE_ROLE_KEY`, sin `getSession()`, sin `toISOString().slice`, sin cambios en zonas prohibidas ni en `git`.
+- [x] `npx tsc --noEmit`, `npm run lint` y `Select-String` ejecutados tras la última edición de código con 0 errores.
 
 ## Blockers / Hallazgos
-- Ninguno.
+- Ninguno. Nota esperada: `offlineQueue.test.ts` (mocks S1) queda pendiente de actualización por el Agente 04 en Fase 4 según alcance del Sprint S3.
 
 ## Próximo paso
-- Lanzar Agente 02 (`02-frontend`) para implementar la UI/UX de Aula en `asistencia` y `observador` (S2) consumiendo los esquemas, servicios, utilidades de fecha y helpers offline creados.
+- Lanzar Agente 02 (`02-frontend`) para implementar la UI/UX de Bandeja de Observaciones en PC y Planeación (S3) consumiendo los nuevos esquemas, servicios y `toSafeUserMessage`.

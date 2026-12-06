@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { DomainError } from '@/shared/errors/DomainError';
 import type { Database } from '@/shared/supabase/types';
 import { esFechaAulaValida } from './fechaAula';
 
@@ -18,7 +19,10 @@ export function parseOrThrow<TSchema extends z.ZodType>(
 ): z.infer<TSchema> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
-    throw new Error(formatZodIssues(parsed.error));
+    throw new DomainError(
+      formatZodIssues(parsed.error),
+      'VALIDATION_ERROR',
+    );
   }
   return parsed.data;
 }
@@ -35,7 +39,10 @@ export async function requireDocenteId(
   } = await supabase.auth.getUser();
 
   if (error || !user) {
-    throw new Error('Sesión no válida o expirada. Inicia sesión nuevamente.');
+    throw new DomainError(
+      'Sesión no válida o expirada. Inicia sesión nuevamente.',
+      'UNAUTHORIZED',
+    );
   }
 
   return user.id;

@@ -22,7 +22,13 @@ export type AulaIconName =
   | 'verified'
   | 'add'
   | 'eye'
-  | 'eye_off';
+  | 'eye_off'
+  | 'calendar'
+  | 'inbox'
+  | 'trash'
+  | 'link'
+  | 'external_link'
+  | 'pencil';
 
 type AulaIconProps = SVGProps<SVGSVGElement> & {
   name: AulaIconName;
@@ -244,6 +250,75 @@ export function AulaIcon({
           <path d="M6.4 6.4A17.7 17.7 0 0 0 2 12s3.8 6.5 10 6.5a10.4 10.4 0 0 0 4.3-.9" />
           <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
           <path d="M3 3l18 18" />
+        </svg>
+      );
+
+    case 'calendar':
+      return (
+        <svg {...commonProps}>
+          <rect
+            x="3"
+            y="4.5"
+            width="18"
+            height="16.5"
+            rx="2"
+            fill={filled ? 'currentColor' : 'none'}
+            fillOpacity={filled ? 0.14 : 0}
+          />
+          <path d="M8 2.5v4" />
+          <path d="M16 2.5v4" />
+          <path d="M3 9.5h18" />
+          <path d="M8 14h.01" />
+          <path d="M12 14h.01" />
+          <path d="M16 14h.01" />
+        </svg>
+      );
+
+    case 'inbox':
+      return (
+        <svg {...commonProps}>
+          <path
+            d="M4 13.5 6.2 5h11.6L20 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-5.5Z"
+            fill={filled ? 'currentColor' : 'none'}
+            fillOpacity={filled ? 0.14 : 0}
+          />
+          <path d="M4 13.5h5l1.5 2.5h3l1.5-2.5h5" />
+        </svg>
+      );
+
+    case 'trash':
+      return (
+        <svg {...commonProps}>
+          <path d="M4 7h16" />
+          <path d="M9.5 4h5" />
+          <path d="M6.5 7 7.3 19a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7" />
+          <path d="M10 11v5.5" />
+          <path d="M14 11v5.5" />
+        </svg>
+      );
+
+    case 'link':
+      return (
+        <svg {...commonProps}>
+          <path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.1-2.1a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
+          <path d="M14 10.5a4.5 4.5 0 0 0-6.4 0L5.5 12.6a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+        </svg>
+      );
+
+    case 'external_link':
+      return (
+        <svg {...commonProps}>
+          <path d="M14 4h6v6" />
+          <path d="M10 14 20 4" />
+          <path d="M19 14v5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7.5A1.5 1.5 0 0 1 5.5 6H10" />
+        </svg>
+      );
+
+    case 'pencil':
+      return (
+        <svg {...commonProps}>
+          <path d="M15.5 5.5 18.5 8.5" />
+          <path d="M4 20l1.2-4.4L16.4 4.4a2.1 2.1 0 0 1 3 3L8.2 18.6 4 20Z" />
         </svg>
       );
   }

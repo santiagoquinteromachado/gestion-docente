@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S2.5` |
+| Sprint activo | `S3` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -33,7 +33,7 @@
 | `carga-academica` | ✅ | ✅ | ✅ | ✅ | ✅ | S1 |
 | `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
 | `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S3 |
-| `planeacion` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S3 |
+| `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3 |
 | `auditoria` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S4–S5 |
 
 ## 5. Decisiones Arquitectónicas
@@ -47,6 +47,8 @@
 - `[S2-REGLA]` Fechas operativas `YYYY-MM-DD` calculadas en `America/Bogota` (`Intl.DateTimeFormat`), prohibido `toISOString().slice(0, 10)`.
 - `[S2-REGLA]` `next.config.ts` sin `cacheComponents` ni `partialPrefetching` para compatibilidad de despliegue en Vercel.
 - `[S2.5-UI]` Migración visual al sistema de diseño AulaClara en modo claro exclusivo (`Red Hat Display`, `Commissioner`, `Source Code Pro`, `@theme` claro, shell 3 destinos `/`, `/gestion`, `/cuenta`, sin `dark:*`, sin datos mock ni fotos estáticas), manteniendo 100% intactos backend, esquemas Zod, repositorios, servicios, `offlineQueue` y las 104 pruebas existentes.
+- `[S3-SEGURIDAD]` `DomainError` + `toSafeUserMessage` en Server Actions y endurecimiento fail-closed en `offlineQueue.ts` (exigiendo `auth.getUser()` y `.eq('docente_id', user.id)` incondicionalmente).
+- `[S3-ALCANCE]` Bandeja de revisión PC en `observador` (`revisada_en_pc`, `detalle_formal`) y CRUD de `planeacion` sin `GEMINI_API_KEY` (reservada para S5).
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

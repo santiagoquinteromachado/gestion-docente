@@ -16,18 +16,12 @@ import {
   ObservacionSchema,
 } from '@/features/observador/schemas/observacion.schema';
 import { createObservadorService } from '@/features/observador/services/observador.service';
+import { toSafeUserMessage } from '@/shared/errors/DomainError';
 import { createClient } from '@/shared/supabase/server';
 
 const AsignacionIdSchema = z.uuid(
   'El identificador de la asignación no es válido.',
 );
-
-function formatearErrorAccion(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-  return fallback;
-}
 
 async function getClienteAutenticado() {
   const supabase = await createClient();
@@ -69,12 +63,14 @@ export async function registrarAsistenciaEstudianteAction(
       parsed.data,
     );
     revalidatePath(`/clase/${parsed.data.asignacion_id}`);
+    revalidatePath('/pendientes');
+    revalidatePath('/');
     revalidatePath('/');
     return { ok: true, data: null };
   } catch (error) {
     return {
       ok: false,
-      error: formatearErrorAccion(
+      error: toSafeUserMessage(
         error,
         'No fue posible registrar la asistencia. Intenta de nuevo.',
       ),
@@ -109,6 +105,8 @@ export async function guardarPaseListaAction(
     ).guardarPaseListaPorExcepcion(parsed.data);
 
     revalidatePath(`/clase/${parsed.data.asignacion_id}`);
+    revalidatePath('/pendientes');
+    revalidatePath('/');
     revalidatePath('/');
 
     return {
@@ -122,7 +120,7 @@ export async function guardarPaseListaAction(
   } catch (error) {
     return {
       ok: false,
-      error: formatearErrorAccion(
+      error: toSafeUserMessage(
         error,
         'No fue posible guardar el pase de lista. Intenta de nuevo.',
       ),
@@ -157,6 +155,8 @@ export async function crearObservacionRapidaAction(
     ).crearObservacionRapida(parsed.data);
 
     revalidatePath(`/clase/${parsed.data.asignacion_id}`);
+    revalidatePath('/pendientes');
+    revalidatePath('/');
 
     return {
       ok: true,
@@ -175,7 +175,7 @@ export async function crearObservacionRapidaAction(
   } catch (error) {
     return {
       ok: false,
-      error: formatearErrorAccion(
+      error: toSafeUserMessage(
         error,
         'No fue posible guardar la observación. Intenta de nuevo.',
       ),
@@ -227,6 +227,8 @@ export async function anularObservacionAction(
     );
 
     revalidatePath(`/clase/${parsedAsignacion.data}`);
+    revalidatePath('/pendientes');
+    revalidatePath('/');
 
     return {
       ok: true,
@@ -239,7 +241,7 @@ export async function anularObservacionAction(
   } catch (error) {
     return {
       ok: false,
-      error: formatearErrorAccion(
+      error: toSafeUserMessage(
         error,
         'No fue posible anular la observación. Intenta de nuevo.',
       ),

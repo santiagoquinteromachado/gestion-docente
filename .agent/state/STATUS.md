@@ -1,14 +1,14 @@
 # STATUS — Tablero de Progreso
 
-## Progreso del Sprint Activo (`S2.5`)
-`[■■■■■]` Fase 5/5 — Mini-Sprint S2.5 completado (Rediseño UI AulaClara; Backend y Tests S2 intactos)
+## Progreso del Sprint Activo (`S3`)
+`[■■■■■]` Fase 5/5 — Sprint `S3` completado
 
 | # | Agente | Estado | Gate | Report |
 |---|---|---|---|---|
-| 1 | `01-backend` | ✅ Intacto (S2) | ✅ | [01-backend.md](.agent/reports/01-backend.md) |
+| 1 | `01-backend` | ✅ Completado | ✅ | [01-backend.md](.agent/reports/01-backend.md) |
 | 2 | `02-frontend` | ✅ Completado | ✅ | [02-frontend.md](.agent/reports/02-frontend.md) |
 | 3 | `03-security` | ✅ Completado | ✅ | [03-security.md](.agent/reports/03-security.md) |
-| 4 | `04-testing` | ✅ Intacto (104/104) | ✅ | [04-testing.md](.agent/reports/04-testing.md) |
+| 4 | `04-testing` | ✅ Completado | ✅ | [04-testing.md](.agent/reports/04-testing.md) |
 | 5 | `05-qa-integration` | ✅ Completado | ✅ | [05-qa-integration.md](.agent/reports/05-qa-integration.md) |
 
 **Leyenda:** ⏳ Pendiente · 🔄 Ejecutando · ✅ Completado · ❌ Falló · ⏸️ Bloqueado
@@ -18,11 +18,11 @@
 ## Template Obligatorio para `.agent/reports/NN-<nombre>.md`
 
 ```markdown
-# REPORT — Agente NN: <Nombre> (Sprint S2.5)
+# REPORT — Agente NN: <Nombre> (Sprint S3)
 
 ## Metadatos
 - Estado: ✅ Completado | ❌ Falló | ⏸️ Bloqueado
-- Sprint: S2.5
+- Sprint: S3
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |

@@ -12,6 +12,7 @@ import {
   offlineQueue,
   type OfflineQueue,
 } from '@/shared/supabase/offlineQueue';
+import { DomainError } from '@/shared/errors/DomainError';
 import type { Database, EstadoAsistencia } from '@/shared/supabase/types';
 import { obtenerFechaAulaHoy } from '@/shared/utils/fechaAula';
 import {
@@ -210,8 +211,9 @@ export function createAsistenciaService(supabase: SupabaseClient<Database>) {
   ) {
     const carga = await cargaRepo.findById(asignacionId, docenteId);
     if (!carga) {
-      throw new Error(
+      throw new DomainError(
         'La asignación académica no existe o no pertenece al docente.',
+        'NOT_FOUND',
       );
     }
     return carga;
@@ -234,8 +236,9 @@ export function createAsistenciaService(supabase: SupabaseClient<Database>) {
         docenteId,
       );
       if (!carga) {
-        throw new Error(
+        throw new DomainError(
           'La asignación académica no existe o no pertenece al docente.',
+          'NOT_FOUND',
         );
       }
 
@@ -283,8 +286,9 @@ export function createAsistenciaService(supabase: SupabaseClient<Database>) {
         (estudiante) => estudiante.id === datos.estudiante_id,
       );
       if (!perteneceAlGrupo) {
-        throw new Error(
+        throw new DomainError(
           'El estudiante no pertenece al grupo de esta asignación.',
+          'FORBIDDEN',
         );
       }
 
@@ -332,8 +336,9 @@ export function createAsistenciaService(supabase: SupabaseClient<Database>) {
 
       for (const registro of datos.registros) {
         if (!estudiantesValidos.has(registro.estudiante_id)) {
-          throw new Error(
+          throw new DomainError(
             'Uno o más estudiantes no pertenecen al grupo de esta asignación.',
+            'FORBIDDEN',
           );
         }
       }

@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { ConsolaDashboardClient } from '@/features/carga-academica/components/ConsolaDashboardClient';
 import { createCargaAcademicaService } from '@/features/carga-academica/services/carga-academica.service';
+import type { ObservacionBandejaItem } from '@/features/observador/components/types';
+import { createObservadorService } from '@/features/observador/services/observador.service';
 import { createClient } from '@/shared/supabase/server';
 import { obtenerFechaAulaHoy } from '@/shared/utils/fechaAula';
 
@@ -37,8 +39,50 @@ async function DashboardContenido() {
     redirect('/login');
   }
 
-  const servicio = createCargaAcademicaService(supabase);
-  const resumen = await servicio.obtenerResumenDashboard();
+  const cargaServicio = createCargaAcademicaService(supabase);
+  const observadorServicio = createObservadorService(supabase);
+
+  const [resumen, bandeja] = await Promise.all([
+    cargaServicio.obtenerResumenDashboard(),
+    observadorServicio.obtenerBandejaObservaciones({ solo_pendientes: true }),
+  ]);
+
+  const observacionesPendientes: ObservacionBandejaItem[] =
+    bandeja.observaciones.map((obs) => ({
+      id: obs.id,
+      asignacion_id: obs.asignacion_id,
+      estudiante_id: obs.estudiante_id,
+      fecha: obs.fecha,
+      categoria: obs.categoria,
+      nota_rapida: obs.nota_rapida,
+      detalle_formal: obs.detalle_formal,
+      revisada_en_pc: obs.revisada_en_pc,
+      anulada: obs.anulada,
+      created_at: obs.created_at,
+      estudiante: obs.estudiante
+        ? {
+            id: obs.estudiante.id,
+            numero_lista: obs.estudiante.numero_lista,
+            nombre_completo: obs.estudiante.nombre_completo,
+          }
+        : null,
+      carga: obs.carga
+        ? {
+            id: obs.carga.id,
+            materia: obs.carga.materia,
+            color_hex: obs.carga.color_hex,
+            activa: obs.carga.activa,
+            grupo: obs.carga.grupo
+              ? {
+                  id: obs.carga.grupo.id,
+                  nombre: obs.carga.grupo.nombre,
+                  anio_lectivo: obs.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    }));
+
   const fechaOperativa = obtenerFechaAulaHoy();
 
   return (
@@ -46,6 +90,8 @@ async function DashboardContenido() {
       initialResumen={resumen}
       docenteEmail={user.email ?? ''}
       fechaOperativa={fechaOperativa}
+      observacionesPendientes={observacionesPendientes}
+      totalPendientes={bandeja.totalPendientes}
     />
   );
 }

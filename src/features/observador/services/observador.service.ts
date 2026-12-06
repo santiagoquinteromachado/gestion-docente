@@ -6,7 +6,11 @@ import {
   offlineQueue,
   type OfflineQueue,
 } from '@/shared/supabase/offlineQueue';
-import type { Database } from '@/shared/supabase/types';
+import { DomainError } from '@/shared/errors/DomainError';
+import type {
+  CategoriaObservacion,
+  Database,
+} from '@/shared/supabase/types';
 import { obtenerFechaAulaHoy } from '@/shared/utils/fechaAula';
 import {
   FechaAulaSchema,
@@ -15,16 +19,75 @@ import {
 } from '@/shared/utils/serviceHelpers';
 import {
   createObservadorRepository,
+  type ObservacionBandejaRow,
   type ObservacionRow,
 } from '../repositories/observador.repository';
 import {
   AnularObservacionSchema,
+  FiltroBandejaObservacionesSchema,
   ObservacionSchema,
+  RevisarObservacionPcSchema,
 } from '../schemas/observacion.schema';
 
 const AsignacionIdSchema = z.uuid(
   'El identificador de la asignación no es válido.',
 );
+
+function normalizarTextoBusqueda(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Filtra observaciones de la bandeja PC en memoria por asignación, categoría y texto.
+ */
+export function filtrarObservacionesBandeja(
+  observaciones: ReadonlyArray<ObservacionBandejaRow>,
+  filtros: {
+    asignacionId?: string;
+    categoria?: CategoriaObservacion | 'TODAS';
+    busqueda?: string;
+  },
+): ObservacionBandejaRow[] {
+  const termino = filtros.busqueda
+    ? normalizarTextoBusqueda(filtros.busqueda)
+    : '';
+
+  return observaciones.filter((obs) => {
+    if (filtros.asignacionId && obs.asignacion_id !== filtros.asignacionId) {
+      return false;
+    }
+
+    if (
+      filtros.categoria &&
+      filtros.categoria !== 'TODAS' &&
+      obs.categoria !== filtros.categoria
+    ) {
+      return false;
+    }
+
+    if (termino.length > 0) {
+      const nombreEstudiante = normalizarTextoBusqueda(
+        obs.estudiante?.nombre_completo ?? '',
+      );
+      const notaRapida = normalizarTextoBusqueda(obs.nota_rapida);
+      const detalleFormal = normalizarTextoBusqueda(obs.detalle_formal ?? '');
+
+      if (
+        !nombreEstudiante.includes(termino) &&
+        !notaRapida.includes(termino) &&
+        !detalleFormal.includes(termino)
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
 
 /**
  * Valida y encola una observación rápida offline generando UUID optimista si falta.
@@ -104,8 +167,9 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
 
       const carga = await cargaRepo.findById(asignacionIdValido, docenteId);
       if (!carga) {
-        throw new Error(
+        throw new DomainError(
           'La asignación académica no existe o no pertenece al docente.',
+          'NOT_FOUND',
         );
       }
 
@@ -122,8 +186,9 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
 
       const carga = await cargaRepo.findById(datos.asignacion_id, docenteId);
       if (!carga) {
-        throw new Error(
+        throw new DomainError(
           'La asignación académica no existe o no pertenece al docente.',
+          'NOT_FOUND',
         );
       }
 
@@ -137,8 +202,9 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
         (estudiante) => estudiante.id === datos.estudiante_id,
       );
       if (!perteneceAlGrupo) {
-        throw new Error(
+        throw new DomainError(
           'El estudiante no pertenece al grupo de esta asignación.',
+          'FORBIDDEN',
         );
       }
 
@@ -161,8 +227,9 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
 
       const existente = await observadorRepo.findById(datos.id, docenteId);
       if (!existente) {
-        throw new Error(
+        throw new DomainError(
           'La observación no existe o no pertenece al docente.',
+          'NOT_FOUND',
         );
       }
 
@@ -171,6 +238,58 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
         docenteId,
         datos.motivo_anulacion,
       );
+    },
+
+    async obtenerBandejaObservaciones(filtrosInput?: unknown): Promise<{
+      observaciones: ObservacionBandejaRow[];
+      totalPendientes: number;
+    }> {
+      const filtros = parseOrThrow(
+        FiltroBandejaObservacionesSchema,
+        filtrosInput ?? {},
+      );
+      const docenteId = await requireDocenteId(supabase);
+
+      const [observaciones, totalPendientes] = await Promise.all([
+        observadorRepo.listarBandejaDocente(docenteId, {
+          soloPendientes: filtros.solo_pendientes,
+          asignacionId: filtros.asignacion_id,
+        }),
+        observadorRepo.contarPendientesRevision(docenteId),
+      ]);
+
+      return {
+        observaciones,
+        totalPendientes,
+      };
+    },
+
+    async revisarObservacionEnPc(input: unknown): Promise<ObservacionRow> {
+      const datos = parseOrThrow(RevisarObservacionPcSchema, input);
+      const docenteId = await requireDocenteId(supabase);
+
+      const existente = await observadorRepo.findById(datos.id, docenteId);
+      if (!existente) {
+        throw new DomainError(
+          'La observación no existe o no pertenece al docente.',
+          'NOT_FOUND',
+        );
+      }
+
+      if (existente.anulada) {
+        throw new DomainError(
+          'No se puede revisar una observación anulada.',
+          'DOMAIN_RULE',
+        );
+      }
+
+      return observadorRepo.actualizarRevisionPc(datos.id, docenteId, {
+        detalle_formal: datos.detalle_formal,
+        revisada_en_pc: datos.revisada_en_pc,
+        ...(datos.categoria !== undefined
+          ? { categoria: datos.categoria }
+          : {}),
+      });
     },
   };
 }

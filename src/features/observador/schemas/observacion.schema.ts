@@ -28,8 +28,39 @@ export const AnularObservacionSchema = z.object({
     .max(300, 'El motivo no puede superar los 300 caracteres.'),
 });
 
+export const RevisarObservacionPcSchema = z.object({
+  id: z.uuid('El identificador de la observación no es válido.'),
+  detalle_formal: z
+    .string({ error: 'El detalle formal es obligatorio.' })
+    .trim()
+    .min(10, 'El detalle formal debe tener al menos 10 caracteres.')
+    .max(2000, 'El detalle formal no puede superar los 2000 caracteres.'),
+  revisada_en_pc: z
+    .boolean({ error: 'El estado de revisión debe ser booleano.' })
+    .default(true),
+  categoria: CategoriaObservacionSchema.optional(),
+});
+
+export const FiltroBandejaObservacionesSchema = z.object({
+  asignacion_id: z
+    .uuid('El identificador de la asignación no es válido.')
+    .optional(),
+  solo_pendientes: z
+    .boolean({ error: 'El filtro de pendientes debe ser booleano.' })
+    .default(true),
+});
+
 export type CategoriaObservacionInput = z.infer<
   typeof CategoriaObservacionSchema
 >;
 export type ObservacionInput = z.infer<typeof ObservacionSchema>;
 export type AnularObservacionInput = z.infer<typeof AnularObservacionSchema>;
+export type RevisarObservacionPcInput = z.infer<
+  typeof RevisarObservacionPcSchema
+>;
+export type RevisarObservacionPcFormInput = z.input<
+  typeof RevisarObservacionPcSchema
+>;
+export type FiltroBandejaObservacionesInput = z.infer<
+  typeof FiltroBandejaObservacionesSchema
+>;

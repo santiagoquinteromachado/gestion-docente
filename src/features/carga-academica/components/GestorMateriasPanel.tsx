@@ -119,26 +119,28 @@ export function GestorMateriasPanel({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <h3 className="text-lg font-bold text-slate-900">
+    <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-2">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <h3 className="font-headline text-title-lg text-light-on-surface">
           Crear materia de clase
         </h3>
-        <p className="mt-1 text-base text-slate-600">
+        <p className="mt-1 font-body text-body-md text-light-on-surface-variant">
           Asigna un color claro a cada materia o grado para reconocerla de un vistazo.
         </p>
 
         {grupos.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-base text-slate-700">
-            Primero crea un grupo (por ejemplo, <strong>4°</strong> o{' '}
-            <strong>5°</strong>) en la pestaña <strong>Grupos</strong>.
+          <div className="mt-gutter-lg rounded-md border border-dashed border-light-outline-variant bg-light-surface p-gutter-lg font-body text-body-md text-light-on-surface-variant">
+            Primero crea un grupo (por ejemplo,{' '}
+            <strong className="text-light-on-surface">4°</strong> o{' '}
+            <strong className="text-light-on-surface">5°</strong>) en la pestaña{' '}
+            <strong className="text-light-on-surface">Grupos</strong>.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-gutter-lg flex flex-col gap-gutter-md">
             {errorMsg ? (
               <div
                 role="alert"
-                className="rounded-xl border border-[#EF4444] bg-red-50 px-4 py-3 text-base font-medium text-red-900"
+                className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-absent-red-bg"
               >
                 {errorMsg}
               </div>
@@ -147,16 +149,16 @@ export function GestorMateriasPanel({
             {successMsg ? (
               <div
                 role="status"
-                className="rounded-xl border border-[#22C55E] bg-[#DCFCE7] px-4 py-3 text-base font-medium text-[#166534]"
+                className="rounded-md border border-sync-green/30 bg-sync-green-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-sync-green-bg"
               >
                 {successMsg}
               </div>
             ) : null}
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-gutter-xs">
               <label
                 htmlFor="materia-grupo"
-                className="block text-base font-semibold text-slate-900"
+                className="font-label text-label-lg text-light-on-surface"
               >
                 Grupo
               </label>
@@ -164,7 +166,7 @@ export function GestorMateriasPanel({
                 id="materia-grupo"
                 value={effectiveGrupoId}
                 onChange={(e) => setGrupoSeleccionado(e.target.value)}
-                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+                className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
               >
                 {grupos.map((grupo) => (
                   <option key={grupo.id} value={grupo.id}>
@@ -174,10 +176,10 @@ export function GestorMateriasPanel({
               </select>
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-gutter-xs">
               <label
                 htmlFor="materia-nombre"
-                className="block text-base font-semibold text-slate-900"
+                className="font-label text-label-lg text-light-on-surface"
               >
                 Nombre de la materia
               </label>
@@ -188,15 +190,15 @@ export function GestorMateriasPanel({
                 onChange={(e) => setMateria(e.target.value)}
                 placeholder="Ej. Ciencias Naturales"
                 maxLength={100}
-                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+                className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
               />
             </div>
 
-            <div className="space-y-2">
-              <span className="block text-base font-semibold text-slate-900">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg text-light-on-surface">
                 Color identificador
               </span>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4">
                 {PALETA_COLORES.map((color) => {
                   const seleccionado = colorHex.toUpperCase() === color.hex;
                   return (
@@ -205,16 +207,16 @@ export function GestorMateriasPanel({
                       type="button"
                       onClick={() => setColorHex(color.hex)}
                       aria-pressed={seleccionado}
-                      className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
+                      className={`flex min-h-12 items-center gap-gutter-sm rounded-md border px-gutter-md font-label text-label-sm transition-colors duration-state-change ${
                         seleccionado
-                          ? 'border-slate-900 bg-slate-100 text-slate-900'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-brand-blue bg-light-primary-container text-light-on-primary-container'
+                          : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-surface-container'
                       }`}
                     >
                       <span
                         aria-hidden="true"
                         style={{ backgroundColor: color.hex }}
-                        className="h-5 w-5 shrink-0 rounded-full border border-slate-300"
+                        className="h-4 w-4 shrink-0 rounded-full border border-light-outline-variant"
                       />
                       <span>{color.nombre}</span>
                     </button>
@@ -226,7 +228,7 @@ export function GestorMateriasPanel({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-12 w-full rounded-xl bg-[#3B82F6] px-5 text-base font-semibold text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:cursor-not-allowed disabled:bg-blue-300"
+              className="min-h-12 w-full rounded-md bg-light-primary px-gutter-xl font-label text-label-lg text-light-on-primary shadow-sm transition-opacity duration-state-change hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Guardando materia...' : 'Crear materia'}
             </button>
@@ -234,43 +236,43 @@ export function GestorMateriasPanel({
         )}
       </section>
 
-      <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-slate-900">
+      <section className="flex flex-col gap-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <h3 className="font-headline text-title-lg text-light-on-surface">
             Materias activas y archivadas
           </h3>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800">
+          <span className="rounded-full bg-light-surface-container px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface tabular-nums">
             {cargas.length}
           </span>
         </div>
 
         {cargas.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-base text-slate-700">
+          <p className="rounded-md border border-dashed border-light-outline-variant bg-light-surface p-gutter-lg font-body text-body-md text-light-on-surface-variant">
             Aún no hay materias registradas.
           </p>
         ) : (
-          <div className="space-y-5">
-            <div className="space-y-2.5">
-              <h4 className="text-sm font-bold uppercase tracking-wide text-slate-600">
+          <div className="flex flex-col gap-gutter-lg">
+            <div className="flex flex-col gap-gutter-sm">
+              <h4 className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant">
                 Activas ({cargasActivas.length})
               </h4>
               {cargasActivas.length === 0 ? (
-                <p className="text-base text-slate-600">
+                <p className="font-body text-body-md text-light-on-surface-variant">
                   No hay materias activas en este momento.
                 </p>
               ) : (
-                <ul className="space-y-2.5">
+                <ul className="flex flex-col gap-gutter-sm">
                   {cargasActivas.map((carga) => (
                     <li
                       key={carga.id}
                       style={{ borderLeftColor: carga.color_hex }}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 border-l-[6px] bg-slate-50 px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-gutter-md rounded-md border border-light-outline-variant border-l-4 bg-light-surface px-gutter-lg py-gutter-md"
                     >
                       <div>
-                        <p className="text-base font-bold text-slate-900">
+                        <p className="font-headline text-title-md text-light-on-surface">
                           {carga.materia}
                         </p>
-                        <p className="text-sm text-slate-600">
+                        <p className="font-mono text-mono-sm text-light-on-surface-variant">
                           {carga.grupo?.nombre ?? 'Sin grupo'}
                         </p>
                       </div>
@@ -279,7 +281,7 @@ export function GestorMateriasPanel({
                         type="button"
                         disabled={togglingId === carga.id}
                         onClick={() => handleToggleEstado(carga)}
-                        className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-60"
+                        className="min-h-12 rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-label text-label-lg text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container disabled:opacity-60"
                       >
                         {togglingId === carga.id ? 'Actualizando...' : 'Archivar'}
                       </button>
@@ -290,22 +292,22 @@ export function GestorMateriasPanel({
             </div>
 
             {cargasArchivadas.length > 0 ? (
-              <div className="space-y-2.5 border-t border-slate-200 pt-4">
-                <h4 className="text-sm font-bold uppercase tracking-wide text-slate-600">
+              <div className="flex flex-col gap-gutter-sm border-t border-light-outline-variant pt-gutter-lg">
+                <h4 className="font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant">
                   Archivadas ({cargasArchivadas.length})
                 </h4>
-                <ul className="space-y-2.5">
+                <ul className="flex flex-col gap-gutter-sm">
                   {cargasArchivadas.map((carga) => (
                     <li
                       key={carga.id}
                       style={{ borderLeftColor: carga.color_hex }}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 border-l-[6px] bg-slate-50 px-4 py-3 opacity-85"
+                      className="flex flex-wrap items-center justify-between gap-gutter-md rounded-md border border-light-outline-variant border-l-4 bg-light-surface px-gutter-lg py-gutter-md opacity-85"
                     >
                       <div>
-                        <p className="text-base font-semibold text-slate-800">
+                        <p className="font-headline text-title-md text-light-on-surface">
                           {carga.materia}
                         </p>
-                        <p className="text-sm text-slate-600">
+                        <p className="font-mono text-mono-sm text-light-on-surface-variant">
                           {carga.grupo?.nombre ?? 'Sin grupo'} · Archivada
                         </p>
                       </div>
@@ -314,7 +316,7 @@ export function GestorMateriasPanel({
                         type="button"
                         disabled={togglingId === carga.id}
                         onClick={() => handleToggleEstado(carga)}
-                        className="min-h-12 rounded-xl border border-[#3B82F6] bg-white px-4 text-base font-semibold text-[#3B82F6] transition-colors hover:bg-blue-50 disabled:opacity-60"
+                        className="min-h-12 rounded-md border border-brand-blue bg-light-surface-container-low px-gutter-lg font-label text-label-lg text-light-primary transition-colors duration-state-change hover:bg-light-primary-container/40 disabled:opacity-60"
                       >
                         {togglingId === carga.id ? 'Actualizando...' : 'Reactivar'}
                       </button>

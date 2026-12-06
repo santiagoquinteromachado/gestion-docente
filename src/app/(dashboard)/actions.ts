@@ -73,6 +73,8 @@ export async function crearGrupoAction(
   try {
     const grupo = await servicio.crearGrupo(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: grupo };
   } catch (error) {
     return {
@@ -108,6 +110,8 @@ export async function crearCargaAction(
   try {
     const carga = await servicio.crearCargaAcademica(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: carga };
   } catch (error) {
     return {
@@ -144,6 +148,8 @@ export async function cambiarEstadoCargaAction(
   try {
     const carga = await servicio.cambiarEstadoCarga(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: carga };
   } catch (error) {
     return {
@@ -180,6 +186,8 @@ export async function importarEstudiantesAction(
   try {
     const estudiantes = await servicio.importarEstudiantes(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: estudiantes };
   } catch (error) {
     return {

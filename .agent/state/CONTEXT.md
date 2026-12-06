@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S2` |
+| Sprint activo | `S2.5` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -46,6 +46,7 @@
 - `[S2-REGLA]` Defensa en profundidad: `.eq('docente_id', docenteId)` obligatorio en toda lectura/mutación por `id`, `asignacion_id` o `grupo_id`.
 - `[S2-REGLA]` Fechas operativas `YYYY-MM-DD` calculadas en `America/Bogota` (`Intl.DateTimeFormat`), prohibido `toISOString().slice(0, 10)`.
 - `[S2-REGLA]` `next.config.ts` sin `cacheComponents` ni `partialPrefetching` para compatibilidad de despliegue en Vercel.
+- `[S2.5-UI]` Migración visual al sistema de diseño AulaClara en modo claro exclusivo (`Red Hat Display`, `Commissioner`, `Source Code Pro`, `@theme` claro, shell 3 destinos `/`, `/gestion`, `/cuenta`, sin `dark:*`, sin datos mock ni fotos estáticas), manteniendo 100% intactos backend, esquemas Zod, repositorios, servicios, `offlineQueue` y las 104 pruebas existentes.
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

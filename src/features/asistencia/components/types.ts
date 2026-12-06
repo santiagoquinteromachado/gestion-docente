@@ -52,6 +52,13 @@ export type CargaSalonInfo = {
   } | null;
 };
 
+export type MateriaActivaChip = {
+  id: string;
+  materia: string;
+  color_hex: string;
+  grupoNombre: string;
+};
+
 export type AccionSalonResultado<T> =
   | {
       ok: true;

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type {
   CargaSalonInfo,
   EstudianteSalonItem,
+  MateriaActivaChip,
   ObservacionSalonItem,
   SalonAcciones,
 } from '@/features/asistencia/components/types';
@@ -54,6 +55,7 @@ function esErrorDeRed(error: unknown): boolean {
 type SalonClaseBridgeProps = {
   carga: CargaSalonInfo;
   fecha: string;
+  materiasActivas: MateriaActivaChip[];
   initialEstudiantes: EstudianteSalonItem[];
   initialObservaciones: ObservacionSalonItem[];
 };
@@ -61,6 +63,7 @@ type SalonClaseBridgeProps = {
 export function SalonClaseBridge({
   carga,
   fecha,
+  materiasActivas,
   initialEstudiantes,
   initialObservaciones,
 }: SalonClaseBridgeProps) {
@@ -344,6 +347,7 @@ export function SalonClaseBridge({
     <VistaSalonClase
       carga={carga}
       fecha={fecha}
+      materiasActivas={materiasActivas}
       initialEstudiantes={initialEstudiantes}
       initialObservaciones={initialObservaciones}
       acciones={acciones}

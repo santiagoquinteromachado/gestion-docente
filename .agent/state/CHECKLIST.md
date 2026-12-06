@@ -1,55 +1,38 @@
-# CHECKLIST — Gates de Validación (Sprint Activo: S2)
+# CHECKLIST — Gates de Validación (Sprint Activo: S2.5 · Rediseño UI AulaClara)
 
 > El Orquestador valida los **Checks Automáticos** antes de pasar de agente.
-> Los **Checks Humanos** se entregan al usuario al finalizar el Agente 05 del sprint.
 
-## Pre-flight (Antes de Agente 01 · S2)
-- [x] Estructura S1 íntegra (`src/features/auth`, `src/features/carga-academica`, `src/shared/supabase`, `src/shared/ui/SyncStatusBadge.tsx`, PWA)
-- [x] `supabase/schema.sql` vigente con tablas `asistencias`, `observaciones`, `ENUM`s y RLS activo
-- [x] `next.config.ts` sin `cacheComponents` ni `partialPrefetching`
-- [x] Base S1 en verde (`npx tsc --noEmit` y `npx vitest run` con 65/65 tests)
+## Pre-flight (Antes de Agente 02 · S2.5)
+- [x] Rama actual `develop` verificada y carpeta `referencia-diseno/` consultada en modo solo lectura
+- [x] `.agent/skills/frontend-aula-ux/SKILL.md` actualizado con paleta `@theme` clara y tipografías AulaClara
+- [x] `tsconfig.json` y `eslint.config.mjs` excluyen `referencia-diseno` sin modificar su contenido
+- [x] Lógica backend, esquemas Zod, repositorios, servicios, `offlineQueue` y 104 tests de S1+S2 intactos
 
-## Gate 1 — Tras Agente 01 (Backend · S2)
+## Gate 2 — Tras Agente 02 (Frontend / PWA · S2.5)
 **Checks Automáticos:**
-- [x] `src/shared/utils/fechaAula.ts` calcula `YYYY-MM-DD` en `America/Bogota` sin `toISOString().slice(0, 10)`
-- [x] Repositorios de `asistencia`, `observador` y `carga-academica` encadenan `.eq('docente_id', docenteId)` en lecturas/mutaciones por `id`, `asignacion_id` o `grupo_id`
-- [x] `src/features/asistencia/{schemas,repositories,services}/` creados (asistencia por excepción + soporte `offlineQueue`)
-- [x] `src/features/observador/{schemas,repositories,services}/` creados (creación rápida + soft delete `anulada = true` + soporte `offlineQueue`)
-- [x] `npx tsc --noEmit` y `npm run lint` pasan con 0 errores
-- [x] `.agent/reports/01-backend.md` actualizado para S2
-
-## Gate 2 — Tras Agente 02 (Frontend · S2)
-**Checks Automáticos:**
-- [x] `TarjetaCargaAcademica.tsx` enlaza cada materia activa a `/clase/[asignacionId]`
-- [x] `src/app/(dashboard)/clase/[asignacionId]/page.tsx` implementa Vista Salón con pase de lista por excepción y conexión a `offlineQueue` / `SyncStatusBadge`
-- [x] Modal bottom-sheet de Observación Rápida con Web Speech API (con guarda SSR y fallback) y anulación (`anulada = true`) en `src/features/observador/components/`
-- [x] Ningún archivo en `components/` ni `src/shared/ui/` importa `src/shared/supabase/*` ni `@supabase/*`, y 0 clases `dark:*`
-- [x] `next.config.ts` no reactiva `cacheComponents` ni `partialPrefetching`
+- [x] `src/app/layout.tsx` carga `Red_Hat_Display`, `Commissioner` y `Source_Code_Pro` con `next/font/google`
+- [x] `src/app/globals.css` define tokens `@theme` AulaClara solo en modo claro (sin `@custom-variant dark` ni `--color-dark-*`)
+- [x] `src/app/(dashboard)/layout.tsx` implementa shell responsivo con `Sidebar` y `BottomNav` de 3 destinos reales (`/`, `/gestion`, `/cuenta`)
+- [x] Rutas `/`, `/gestion`, `/cuenta`, `/clase/[asignacionId]` y `/login` rediseñadas con tokens AulaClara, sin datos mock ni fotos de estudiantes
+- [x] Ningún archivo en `src/` contiene clases `dark:*`, ni imports desde `referencia-diseno/`, ni imports de Supabase en `components/` o `src/shared/ui/`
 - [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan con 0 errores
-- [x] `.agent/reports/02-frontend.md` actualizado para S2
+- [x] `.agent/reports/02-frontend.md` actualizado para S2.5
 
-## Gate 3 — Tras Agente 03 (Security · S2)
+## Gate 3 — Tras Agente 03 (Security · S2.5)
 **Checks Automáticos:**
-- [x] 0 usos de `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()` en servidor y `toISOString().slice(0, 10)` en `src/`
-- [x] Verificado `.eq('docente_id', docenteId)` y `docente_id` desde `supabase.auth.getUser()` en todos los repositorios y servicios de S2
-- [x] Soft delete verificado en `observaciones` (`anulada = true`, sin `DELETE` físico)
-- [x] `.agent/reports/03-security.md` actualizado para S2 con **0 hallazgos de severidad ALTA**
+- [x] `0` clases `dark:*`, `0` `@custom-variant dark`, `0` `--color-dark-*`, `0` imports desde `referencia-diseno/`
+- [x] `0` imports de Supabase en `src/features/*/components/` y `src/shared/ui/`
+- [x] `supabase.auth.getUser()` en rutas protegidas y limpieza de `offlineQueue.clear()` en cierre de sesión
+- [x] `0` cambios en `repositories/`, `services/`, `schemas/`, `src/shared/supabase/`, `supabase/`, `next.config.ts` y `package.json`
+- [x] `.agent/reports/03-security.md` actualizado para S2.5 con **0 hallazgos de severidad ALTA**
 
-## Gate 4 — Tras Agente 04 (Testing · S2)
+## Gate 5 — Tras Agente 05 (QA · S2.5)
 **Checks Automáticos:**
-- [x] Suites de tests S2 creadas (`fechaAula`, `ObservacionSchema`, asistencia por excepción e idempotencia/sincronización de `offlineQueue` con `navigator.onLine = false`)
-- [x] `npx vitest run` pasa en verde conservando las 65 pruebas de S1 más las nuevas suites de S2 (0 fallos)
-- [x] Ningún archivo de producción ni `package.json` modificado por Agente 04
-- [x] `.agent/reports/04-testing.md` actualizado para S2
+- [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` (`104/104` tests intactos) y `npm run build` pasan en verde
+- [x] `.agent/reports/05-qa-integration.md` actualizado para S2.5 con propuesta de Conventional Commit
 
-## Gate 5 — Tras Agente 05 (QA · S2)
-**Checks Automáticos:**
-- [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` y `npm run build` pasan en verde
-- [x] `.agent/reports/05-qa-integration.md` actualizado para S2 con Checks Humanos y propuesta de Conventional Commit
-
-**Checks Humanos (Validación del usuario para cerrar S2):**
-- [ ] Entrar desde una tarjeta de materia activa en `/` hacia `/clase/[asignacionId]` y verificar que todos los estudiantes aparecen en `PRESENTE` por defecto con fecha local Colombia (`America/Bogota`)
-- [ ] Marcar novedades (`AUSENTE`, `TARDANZA`, `EXCUSA` con nota) y revertir un estudiante a `PRESENTE`, comprobando persistencia en Supabase
-- [ ] Abrir el bottom-sheet de Observación Rápida en el celular, probar el dictado por voz (Web Speech API) o escritura rápida, guardar una observación y probar su anulación (`anulada = true`) con motivo
-- [ ] Desactivar Wi-Fi/datos del celular, registrar una novedad de asistencia o nota rápida, verificar que `SyncStatusBadge` cambia a ámbar (`Guardado en celular · N pendientes`) y vuelve a verde (`Sincronizado`) al reconectar
-- [ ] Ejecutar `git diff` y `git commit` manualmente antes de cambiar `Sprint activo` a `S3`
+**Checks Humanos (Validación visual sugerida para cerrar S2.5):**
+- [ ] Revisar en escritorio y móvil la navegación de 3 destinos (`Inicio`, `Gestión`, `Cuenta`) y tipografías `Red Hat Display` / `Commissioner` / `Source Code Pro`
+- [ ] Verificar en `/` la cuadrícula pastel 2×2 de grupos, en `/gestion` los formularios y pegado inteligente, y en `/cuenta` las iniciales de docente y `SyncStatusBadge`
+- [ ] Verificar en `/clase/[asignacionId]` los chips de materias activas, buscador de estudiantes, guardado inmediato al tocar estado, barra inferior en vivo y modal de observación rápida con dictado por voz
+- [ ] Verificar `/login` con la nueva identidad visual AulaClara y ejecutar `git diff` / `git commit` manualmente

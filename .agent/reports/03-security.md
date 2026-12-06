@@ -1,43 +1,41 @@
-# REPORT — Agente 03: Security / RLS Auditor (Sprint S2)
+# REPORT — Agente 03: Security / RLS Auditor (Sprint S2.5)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S2
+- Sprint: S2.5
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `.agent/reports/03-security.md` | modificado | Informe de auditoría de seguridad y RLS para Sprint S2 (solo lectura sobre `src/`, `public/`, `supabase/`, `next.config.ts` y `package.json`). |
+| `.agent/reports/03-security.md` | modificado | Informe de auditoría de seguridad, aislamiento de capas, sesión/logout y modo claro estricto para Mini-Sprint S2.5 (solo lectura sobre `src/`, `public/`, `supabase/`, `next.config.ts`, `package.json` y `referencia-diseno/`). |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE_KEY\|sb_secret_\|\.env\.local\|getSession\(\)\|toISOString\(\)\.slice\(0,\s*10\)\|toISOString\(\)\.slice\(0,10\)"` | ✅ | 0 coincidencias en `src/` (exit code `0`). |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "toISOString\|eyJ\|Bearer\s+"` | ✅ | 0 tokens quemados; las 4 llamadas a `toISOString()` corresponden únicamente a timestamps `created_at` / `updated_at`. |
-| `Get-ChildItem -Path src\features\*\components, src\shared\ui -Recurse -File -ErrorAction SilentlyContinue \| Select-String -Pattern "shared/supabase\|@supabase/"` | ✅ | 0 coincidencias en componentes UI y `src/shared/ui/` (aislamiento de capas cumplido). |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "\.delete\("` | ✅ | Solo `asistencia.repository.ts` (líneas 64 y 85, con `.eq('docente_id', docenteId)`), `offlineQueue.ts` (`listeners.delete`) y `offlineQueue.test.ts` (`store.delete`). Cero `.delete()` en `observador`. |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "cacheComponents\|partialPrefetching"` | ✅ | 0 coincidencias en `src/` (y `next.config.ts` verificado limpio). |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "navigator\.\|window\.\|SpeechRecognition\|webkitSpeechRecognition\|localStorage\|indexedDB"` | ✅ | Todos los accesos a APIs de navegador están protegidos con `typeof window !== 'undefined'` / `typeof navigator !== 'undefined'`, `useEffect` o `useSyncExternalStore`. |
+| `git status --short` | ✅ | Solo archivos UI/rutas/configuración de S2.5 modificados o creados; `0` modificaciones en capas protegidas (`src/features/*/repositories/`, `src/features/*/services/`, `src/features/*/schemas/`, `src/shared/supabase/`, `supabase/`, `next.config.ts`, `package.json`, `referencia-diseno/`). |
+| `git status --short -- "src/features/*/repositories/" "src/features/*/services/" "src/features/*/schemas/" "src/shared/supabase/" "supabase/" "next.config.ts" "package.json" "referencia-diseno/"` | ✅ | Salida vacía (exit code `0`); integridad de capas protegidas confirmada. |
+| `Select-String` en `src/` (`(?<![A-Za-z0-9_-])dark:`, `@custom-variant\s+dark`, `--color-dark-`, `prefers-color-scheme`, `darkMode`, `color-scheme:\s*dark`) | ✅ | `0` coincidencias en `src/` (solo `color-scheme: light` en `src/app/globals.css:135`). |
+| `Select-String` en `src/features/*/components/` y `src/shared/ui/` (`@/shared/supabase`, `src/shared/supabase`, `@supabase/`) | ✅ | `0` coincidencias; aislamiento estricto de componentes UI cumplido. |
+| `Select-String` en `src/` (`referencia-diseno`, `AulaClaraContext`, `<img\b`, `unsplash`, `pravatar`, `dicebear`, `\.(png\|jpg\|jpeg\|webp)\b`) | ✅ | `0` coincidencias en `src/`; avatares docentes generados por iniciales (`DocenteAvatar.tsx`) y listas estudiantiles sin fotos estáticas. |
+| `Select-String` en `src/` (`SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local`, `eyJhbGci`, `Bearer\s+`, `getSession\s*\(`) | ✅ | `0` coincidencias en `src/`; `0` exposición de credenciales o tokens. |
+| `Select-String` en `src/` (`getUser\s*\(`) | ✅ | Validación exclusiva con `supabase.auth.getUser()` en `src/middleware.ts:32`, `src/app/(dashboard)/layout.tsx:15`, `src/app/(dashboard)/page.tsx:34`, `src/app/(dashboard)/gestion/page.tsx:51`, `src/app/(dashboard)/cuenta/page.tsx:28`, `src/app/(dashboard)/clase/[asignacionId]/page.tsx:72`, `src/app/(dashboard)/actions.ts:44`, `src/app/(dashboard)/clase/[asignacionId]/actions.ts:37`, `src/shared/supabase/offlineQueue.ts:268` y `src/shared/utils/serviceHelpers.ts:35`. |
 
 ## Checks del Gate
-- [x] **Secretos y patrones prohibidos:** 0 ocurrencias de `SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local`, tokens quemados, `getSession()` y `toISOString().slice(0, 10)` en `src/`.
-- [x] **Defensa en profundidad en repositorios:** `grupos.repository.ts`, `carga.repository.ts`, `estudiantes.repository.ts`, `asistencia.repository.ts` y `observador.repository.ts` encadenan `.eq('docente_id', docenteId)` en todas sus consultas de lectura, actualización y eliminación por `id`, `asignacion_id` o `grupo_id`, e inyectan `docente_id` desde `requireDocenteId` (`getUser()`) en escrituras.
-- [x] **Cola offline (`src/shared/supabase/offlineQueue.ts`):** `flush()` valida sesión mediante `auth.getUser()`, aborta sin mutar si hay error o falta usuario (`{ ok: 0, failed: snapshot.length }`), inyecta `docente_id` desde la sesión en `upsert`/`insert`, y elimina `docente_id` del payload + encadena `.eq('docente_id', docenteId)` en `update`.
-- [x] **Auth en servidor, rutas S2 y Middleware:** `src/middleware.ts` usa `supabase.auth.getUser()`, protege `/clase/[asignacionId]` redirigiendo a `/login` si `!user` y permite pasar `manifest.json`, `sw.js` e iconos SVG. `page.tsx`, `actions.ts`, `asistencia.service.ts` y `observador.service.ts` validan con `getUser()` y `safeParse()` de Zod en frontera, y verifican pertenencia de `asignacion_id` y `estudiante_id`.
-- [x] **Aislamiento de capas:** 0 imports de `src/shared/supabase/*`, `@/shared/supabase/*` o `@supabase/*` en `src/features/*/components/` y `src/shared/ui/`.
-- [x] **Soft delete estricto en `observador`:** `observador.repository.ts` y `observador.service.ts` utilizan `anulada = true` + `motivo_anulacion` (filtrando `anulada = false` al listar) y nunca ejecutan `.delete()` sobre `observaciones`.
-- [x] **Configuración Next.js 16 y SSR:** `next.config.ts` no declara `cacheComponents` ni `partialPrefetching`; `ObservacionRapidaSheet.tsx`, `VistaSalonClase.tsx`, `SalonClaseBridge.tsx`, `OfflineQueueBridge.tsx`, `LogoutButton.tsx`, `PwaRegister.tsx`, `SyncStatusBadge.tsx`, `offlineQueue.ts` y los servicios offline protegen el acceso a `window`, `navigator` y Web Speech API para SSR.
-- [x] **Limpieza de sesión:** `LogoutButton.tsx` ejecuta `offlineQueue.clear()` y limpia las claves `gd_*` de `localStorage` antes de `signOutAction()`.
+- [x] **Modo claro estricto:** `0` clases `dark:*`, `0` `@custom-variant dark` y `0` `--color-dark-*` en `src/`. `src/app/globals.css` declara `@import "tailwindcss";`, tokens exclusivamente claros en `@theme` y `color-scheme: light` en `html`.
+- [x] **Aislamiento de capas y referencia:** `0` imports de `src/shared/supabase/*`, `@/shared/supabase/*` o `@supabase/*` en `src/features/*/components/` y `src/shared/ui/`. `0` imports desde `referencia-diseno/`, `0` `AulaClaraContext` y `0` imágenes estáticas de estudiantes en `src/`.
+- [x] **Sesión y autenticación en servidor:** `src/middleware.ts`, `src/app/(dashboard)/layout.tsx`, `src/app/(dashboard)/page.tsx`, `src/app/(dashboard)/gestion/page.tsx`, `src/app/(dashboard)/cuenta/page.tsx`, `src/app/(dashboard)/clase/[asignacionId]/page.tsx` y las Server Actions validan sesión con `supabase.auth.getUser()` (`0` usos de `getSession()` en `src/`) y redirigen a `/login` si `!user`.
+- [x] **Cierre de sesión y limpieza local:** `src/app/(dashboard)/LogoutButton.tsx` ejecuta `await offlineQueue.clear()`, `limpiarAlmacenamientoLocalDocente()` (elimina claves `gd_*` en `window.localStorage` con guarda SSR `typeof window === 'undefined'`) y `await signOutAction()` (`supabase.auth.signOut()` + `redirect('/login')`).
+- [x] **Secretos y tokens:** `0` ocurrencias de `SERVICE_ROLE_KEY`, `sb_secret_`, `.env.local` o tokens quemados en `src/`; solo referencias nominales a `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en `middleware.ts`, `client.ts` y `server.ts`.
+- [x] **Integridad de capas protegidas:** `git status --short` confirma `0` cambios en `src/features/*/repositories/`, `src/features/*/services/`, `src/features/*/schemas/`, `src/shared/supabase/`, `supabase/`, `next.config.ts`, `package.json` y `referencia-diseno/`.
 
 ## Hallazgos
 
 | Severidad (ALTA/MEDIA/BAJA) | Archivo:Línea | Hallazgo | Corrección requerida |
 |---|---|---|---|
-| BAJA | `src/shared/supabase/offlineQueue.ts:263-278` y `src/shared/supabase/offlineQueue.ts:136-139` | La validación de `auth.getUser()` y el encadenamiento `.eq('docente_id', docenteId)` en `update` son condicionales (`if (maybeAuth && typeof maybeAuth.getUser === 'function')` y `typeof afterIdFilter.eq === 'function'`) para mantener compatibilidad con mocks S1 en `offlineQueue.test.ts`. En producción `createClient()` siempre provee `auth.getUser()` y `.eq()`, y RLS protege la BD, pero una guarda no fail-closed debilita la invariante si se inyectara un cliente incompleto. | Una vez Agente 04 actualice los mocks de `offlineQueue.test.ts` para incluir `auth.getUser` y `.eq('docente_id', ...)`, exigir `auth.getUser()` y `.eq('docente_id', ...)` de forma incondicional (fail-closed). |
-| BAJA | `src/app/(dashboard)/clase/[asignacionId]/actions.ts:25-30` | `formatearErrorAccion` retorna `error.message` para cualquier `error instanceof Error`. Aunque los errores de PostgREST llegan como objetos planos y caen al mensaje genérico, un `Error` inesperado de runtime podría exponer un mensaje técnico al cliente. | Introducir una clase de error de dominio controlada (p. ej. `DomainError`) o filtrar los mensajes permitidos antes de devolverlos al cliente. |
+| — | — | Ningún hallazgo de severidad ALTA, MEDIA o BAJA en el alcance del Mini-Sprint S2.5. | Ninguna requerida. |
 
 ## Blockers / Hallazgos
-- Sin hallazgos de severidad **ALTA** ni **MEDIA**. Dos observaciones de severidad **BAJA** registradas en la tabla de hallazgos para endurecimiento progresivo.
+- Ninguno. Todos los criterios de seguridad, aislamiento de capas, validación de sesión con `getUser()`, limpieza de logout y modo claro estricto del Mini-Sprint S2.5 se cumplen sin hallazgos.
 
 ## Próximo paso
-- Lanzar Agente 04 (`04-testing`) para implementar y ejecutar la suite de pruebas del Sprint S2 (incluyendo esquemas de `asistencia` y `observador`, lógica pura de pase de lista, cola offline con sesión/docente_id y mocks actualizados).
+- Avanzar a la fase de QA / Integración (`05-qa-integration`) según `STATUS.md` (dado que `04-testing` ya se encuentra intacto con `104/104` pruebas en verde).

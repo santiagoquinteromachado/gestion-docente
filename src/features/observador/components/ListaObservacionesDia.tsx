@@ -14,20 +14,26 @@ const CATEGORIA_META: Record<
   CategoriaObservacionUI,
   { label: string; badgeClass: string }
 > = {
-  TAREA: { label: 'Tarea', badgeClass: 'bg-blue-100 text-blue-900' },
+  TAREA: {
+    label: 'Tarea',
+    badgeClass: 'bg-pending-amber-bg text-on-pending-amber-bg',
+  },
   CONVIVENCIA: {
     label: 'Convivencia',
-    badgeClass: 'bg-[#FEF3C7] text-[#92400E]',
+    badgeClass: 'bg-light-secondary-container text-light-on-secondary-container',
   },
   PARTICIPACION: {
     label: 'Participación',
-    badgeClass: 'bg-[#DCFCE7] text-[#166534]',
+    badgeClass: 'bg-light-primary-container text-light-on-primary-container',
   },
   ACADEMICO: {
     label: 'Académico',
-    badgeClass: 'bg-slate-200 text-slate-900',
+    badgeClass: 'bg-subject-sci-bg text-on-subject-sci-bg',
   },
-  OTRO: { label: 'Otro', badgeClass: 'bg-slate-100 text-slate-800' },
+  OTRO: {
+    label: 'Otro',
+    badgeClass: 'bg-light-surface-container text-light-on-surface-variant',
+  },
 };
 
 function formatearHoraAula(isoString: string): string {
@@ -127,34 +133,35 @@ export function ListaObservacionesDia({
   return (
     <section
       aria-labelledby="titulo-observaciones-dia"
-      className="space-y-4 border-t border-slate-200 pt-8"
+      className="flex flex-col gap-gutter-md border-t border-light-outline-variant pt-section"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2
-            id="titulo-observaciones-dia"
-            className="text-2xl font-bold tracking-tight text-slate-900"
-          >
-            Observaciones del día ({observacionesActivas.length})
-          </h2>
-          <p className="mt-1 text-base text-slate-600">
-            Notas rápidas registradas en clase. Si te equivocaste, puedes anularla dejando el motivo.
-          </p>
-        </div>
+      <div className="flex flex-col gap-gutter-xs">
+        <h2
+          id="titulo-observaciones-dia"
+          className="font-headline text-title-lg text-light-on-surface"
+        >
+          Observaciones del día ({observacionesActivas.length})
+        </h2>
+        <p className="font-body text-body-md text-light-on-surface-variant">
+          Notas rápidas registradas en clase. Si te equivocaste, puedes anularla dejando el motivo.
+        </p>
       </div>
 
       {observacionesActivas.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-base text-slate-700">
+        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg font-body text-body-md text-light-on-surface-variant">
           Sin observaciones registradas para esta fecha. Toca el botón{' '}
-          <span className="font-semibold text-slate-900">Observación</span> en
-          cualquier estudiante para agregar una.
+          <span className="font-semibold text-light-on-surface">+ Nota rápida</span>{' '}
+          o el ícono de nota en cualquier estudiante para agregar una.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="bg-light-surface-container-low rounded-lg border border-light-outline-variant divide-y divide-light-outline-variant">
           {observacionesActivas.map((obs) => {
             const estudiante = estudiantesPorId.get(obs.estudiante_id);
+            const numeroLista = estudiante
+              ? String(estudiante.numero_lista).padStart(2, '0')
+              : '--';
             const nombreEstudiante = estudiante
-              ? `#${estudiante.numero_lista} · ${estudiante.nombre_completo}`
+              ? estudiante.nombre_completo
               : 'Estudiante del grupo';
             const meta = CATEGORIA_META[obs.categoria];
             const horaTexto = formatearHoraAula(obs.created_at);
@@ -174,53 +181,51 @@ export function ListaObservacionesDia({
                 : null;
 
             return (
-              <article
-                key={obs.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-full px-3 py-0.5 text-sm font-semibold ${meta.badgeClass}`}
-                      >
-                        {meta.label}
-                      </span>
-                      <span className="text-sm font-medium text-slate-500">
-                        {obs.fecha}
-                        {horaTexto ? ` · ${horaTexto}` : ''}
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-bold text-slate-900">
+              <article key={obs.id} className="p-gutter-lg flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm min-w-0 flex-1 flex-wrap">
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant bg-light-surface-container px-gutter-sm py-0.5 rounded-sm tabular-nums shrink-0">
+                      #{numeroLista}
+                    </span>
+                    <h3 className="font-headline text-title-md text-light-on-surface truncate">
                       {nombreEstudiante}
                     </h3>
+                    <span
+                      className={`font-label text-label-sm px-gutter-sm py-0.5 rounded-full shrink-0 ${meta.badgeClass}`}
+                    >
+                      {meta.label}
+                    </span>
                   </div>
 
-                  {!enConfirmacion ? (
-                    <button
-                      type="button"
-                      onClick={() => abrirConfirmacion(obs.id)}
-                      className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40"
-                    >
-                      Anular
-                    </button>
-                  ) : null}
+                  <div className="flex items-center gap-gutter-sm shrink-0">
+                    <time className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                      {horaTexto || obs.fecha}
+                    </time>
+                    {!enConfirmacion ? (
+                      <button
+                        type="button"
+                        onClick={() => abrirConfirmacion(obs.id)}
+                        className="min-h-[44px] rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-label text-label-sm text-on-absent-red-bg transition-colors duration-state-change hover:bg-absent-red-bg"
+                      >
+                        Anular
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
-                <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-slate-800">
+                <p className="whitespace-pre-wrap font-body text-body-lg text-light-on-surface text-pretty">
                   {obs.nota_rapida}
                 </p>
 
                 {enConfirmacion ? (
                   <form
                     onSubmit={(event) => confirmarAnulacion(event, obs.id)}
-                    className="mt-4 space-y-3 rounded-xl border border-red-200 bg-red-50/70 p-4"
+                    className="mt-gutter-xs flex flex-col gap-gutter-sm rounded-md border border-absent-red/30 bg-absent-red-bg p-gutter-md"
                     noValidate
                   >
                     <label
                       htmlFor={`motivo-anulacion-${obs.id}`}
-                      className="block text-base font-semibold text-slate-900"
+                      className="font-label text-label-lg text-on-absent-red-bg"
                     >
                       Motivo de anulación
                     </label>
@@ -237,26 +242,32 @@ export function ListaObservacionesDia({
                         }
                       }}
                       placeholder="Ej: Nota registrada en el estudiante equivocado"
-                      className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#EF4444] focus:outline-none focus:ring-2 focus:ring-[#EF4444]/30"
+                      className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-absent-red focus:ring-2 focus:ring-absent-red/20"
                     />
 
                     {tocado && errorValidacion ? (
-                      <p role="alert" className="text-sm font-semibold text-[#EF4444]">
+                      <p
+                        role="alert"
+                        className="font-label text-label-sm text-on-absent-red-bg"
+                      >
                         {errorValidacion}
                       </p>
                     ) : null}
 
                     {errorMsg ? (
-                      <p role="alert" className="text-sm font-semibold text-[#EF4444]">
+                      <p
+                        role="alert"
+                        className="font-label text-label-sm text-on-absent-red-bg"
+                      >
                         {errorMsg}
                       </p>
                     ) : null}
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-gutter-sm">
                       <button
                         type="submit"
                         disabled={procesando}
-                        className="min-h-12 rounded-xl bg-[#EF4444] px-4 text-base font-semibold text-white transition-colors hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-[#EF4444]/40 disabled:opacity-60"
+                        className="min-h-12 rounded-md bg-absent-red px-gutter-lg font-label text-label-lg text-light-on-error transition-opacity duration-state-change hover:opacity-95 disabled:opacity-60"
                       >
                         {procesando ? 'Anulando...' : 'Confirmar anulación'}
                       </button>
@@ -265,7 +276,7 @@ export function ListaObservacionesDia({
                         type="button"
                         disabled={procesando}
                         onClick={cancelarConfirmacion}
-                        className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:opacity-60"
+                        className="min-h-12 rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-label text-label-lg text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container disabled:opacity-60"
                       >
                         Cancelar
                       </button>

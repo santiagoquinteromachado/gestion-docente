@@ -1,19 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListaObservacionesDia } from '@/features/observador/components/ListaObservacionesDia';
 import { ObservacionRapidaSheet } from '@/features/observador/components/ObservacionRapidaSheet';
-import {
-  esFechaAulaValida,
-  formatearFechaAulaLegible,
-} from '@/shared/utils/fechaAula';
+import { AulaIcon } from '@/shared/ui/AulaIcons';
+import { useSidebarCollapsed } from '@/shared/ui/DashboardShell';
+import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
+import { esFechaAulaValida } from '@/shared/utils/fechaAula';
 import { FilaEstudianteAsistencia } from './FilaEstudianteAsistencia';
 import type {
   CargaSalonInfo,
   EstadoAsistenciaUI,
   EstudianteSalonItem,
+  MateriaActivaChip,
   ObservacionSalonItem,
   RegistroPaseListaPayload,
   ResumenConteosSalon,
@@ -36,6 +37,14 @@ function normalizarExcusa(valor: string | null | undefined): string | null {
   }
   const limpio = valor.trim();
   return limpio.length > 0 ? limpio : null;
+}
+
+function normalizarTextoBusqueda(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 function construirMapaSnapshot(
@@ -88,14 +97,10 @@ function calcularResumen(
   };
 }
 
-function capitalizar(texto: string): string {
-  if (texto.length === 0) return texto;
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
 type VistaSalonClaseProps = {
   carga: CargaSalonInfo;
   fecha: string;
+  materiasActivas: MateriaActivaChip[];
   initialEstudiantes: EstudianteSalonItem[];
   initialObservaciones: ObservacionSalonItem[];
   acciones: SalonAcciones;
@@ -104,11 +109,13 @@ type VistaSalonClaseProps = {
 export function VistaSalonClase({
   carga,
   fecha,
+  materiasActivas,
   initialEstudiantes,
   initialObservaciones,
   acciones,
 }: VistaSalonClaseProps) {
   const router = useRouter();
+  const sidebarCollapsed = useSidebarCollapsed();
 
   const [estudiantes, setEstudiantes] =
     useState<EstudianteSalonItem[]>(initialEstudiantes);
@@ -118,12 +125,17 @@ export function VistaSalonClase({
   const [observaciones, setObservaciones] =
     useState<ObservacionSalonItem[]>(initialObservaciones);
   const [fechaInput, setFechaInput] = useState<string>(fecha);
+  const [filterText, setFilterText] = useState<string>('');
 
   const [guardandoLote, setGuardandoLote] = useState(false);
   const [guardandoFilaId, setGuardandoFilaId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<BannerFeedback | null>(null);
   const [estudianteObservacion, setEstudianteObservacion] =
     useState<EstudianteSalonItem | null>(null);
+
+  const ultimaSolicitudEstadoRef = useRef<Record<string, EstadoAsistenciaUI>>(
+    {},
+  );
 
   const [prevFecha, setPrevFecha] = useState(fecha);
   const [prevEstudiantesProp, setPrevEstudiantesProp] =
@@ -145,8 +157,20 @@ export function VistaSalonClase({
   }
 
   const resumen = useMemo(() => calcularResumen(estudiantes), [estudiantes]);
-  const totalNovedades =
-    resumen.ausentes + resumen.tardanzas + resumen.excusas;
+
+  const estudiantesFiltrados = useMemo(() => {
+    const q = normalizarTextoBusqueda(filterText);
+    if (!q) return estudiantes;
+    return estudiantes.filter((est) => {
+      const numeroPad = String(est.numero_lista).padStart(2, '0');
+      const numeroSimple = String(est.numero_lista);
+      return (
+        normalizarTextoBusqueda(est.nombre_completo).includes(q) ||
+        numeroPad.includes(q) ||
+        numeroSimple === q
+      );
+    });
+  }, [estudiantes, filterText]);
 
   const cambiosPendientes = useMemo<RegistroPaseListaPayload[]>(() => {
     const lista: RegistroPaseListaPayload[] = [];
@@ -178,14 +202,6 @@ export function VistaSalonClase({
     [cambiosPendientes],
   );
 
-  const fechaLegible = useMemo(() => {
-    try {
-      return capitalizar(formatearFechaAulaLegible(fecha));
-    } catch {
-      return fecha;
-    }
-  }, [fecha]);
-
   function handleCambioFecha(nuevaFecha: string) {
     setFechaInput(nuevaFecha);
     if (esFechaAulaValida(nuevaFecha) && nuevaFecha !== fecha) {
@@ -194,11 +210,22 @@ export function VistaSalonClase({
     }
   }
 
-  function handleCambiarEstado(
+  async function handleCambiarEstado(
     estudianteId: string,
     nuevoEstado: EstadoAsistenciaUI,
   ) {
     setFeedback(null);
+
+    const actual = estudiantes.find(
+      (est) => est.estudiante_id === estudianteId,
+    );
+    const excusaParaEnviar =
+      nuevoEstado === 'EXCUSA'
+        ? normalizarExcusa(actual?.observacion_excusa)
+        : null;
+
+    ultimaSolicitudEstadoRef.current[estudianteId] = nuevoEstado;
+
     setEstudiantes((prev) =>
       prev.map((est) => {
         if (est.estudiante_id !== estudianteId) {
@@ -213,6 +240,31 @@ export function VistaSalonClase({
         };
       }),
     );
+
+    const resultado = await acciones.registrarAsistenciaEstudiante({
+      asignacion_id: carga.id,
+      estudiante_id: estudianteId,
+      fecha,
+      estado: nuevoEstado,
+      observacion_excusa: excusaParaEnviar,
+    });
+
+    if (ultimaSolicitudEstadoRef.current[estudianteId] !== nuevoEstado) {
+      return;
+    }
+
+    if (!resultado.ok) {
+      setFeedback({ tipo: 'error', texto: resultado.error });
+      return;
+    }
+
+    setSavedSnapshot((prev) => ({
+      ...prev,
+      [estudianteId]: {
+        estado: nuevoEstado,
+        observacion_excusa: excusaParaEnviar,
+      },
+    }));
   }
 
   function handleCambiarExcusa(estudianteId: string, observacion: string) {
@@ -342,202 +394,231 @@ export function VistaSalonClase({
   const nombreGrupo = carga.grupo?.nombre ?? 'Sin grupo';
 
   return (
-    <div className="space-y-6 pb-24 sm:pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40"
-        >
-          <span aria-hidden="true">←</span>
-          <span>Mis Clases</span>
-        </Link>
-      </div>
-
-      <header
-        style={{
-          borderLeftColor: carga.color_hex,
-          borderTopColor: carga.color_hex,
-        }}
-        className="rounded-2xl border border-slate-200 border-l-[6px] border-t-[6px] bg-white p-5 shadow-xs sm:p-6"
-      >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3.5 py-1 text-sm font-bold text-slate-900">
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: carga.color_hex }}
-                  className="h-3 w-3 shrink-0 rounded-full"
-                />
-                <span>{nombreGrupo}</span>
-              </span>
-              {carga.grupo ? (
-                <span className="text-sm font-medium text-slate-500">
-                  Año {carga.grupo.anio_lectivo}
-                </span>
-              ) : null}
-            </div>
-
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+    <div className="flex-1 min-w-0 flex flex-col max-w-[480px] md:max-w-4xl mx-auto w-full pb-44 md:pb-28">
+      {/* Cabecera contextual sticky */}
+      <header className="sticky top-0 z-20 bg-light-surface/95 backdrop-blur-sm border-b border-light-outline-variant px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+          <Link
+            href="/"
+            aria-label="Volver a Inicio"
+            className="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container text-light-on-surface transition-colors duration-state-change shrink-0"
+          >
+            <AulaIcon name="arrow_back" className="w-5 h-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-headline text-title-lg text-light-on-surface truncate">
               {carga.materia}
             </h1>
-            <p className="text-base font-medium text-slate-700">
-              {fechaLegible}
+            <p className="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+              Grupo {nombreGrupo} · {estudiantes.length}{' '}
+              {estudiantes.length === 1 ? 'estudiante' : 'estudiantes'}
             </p>
-          </div>
-
-          <div className="space-y-1.5 sm:w-56">
-            <label
-              htmlFor="fecha-salon-input"
-              className="block text-sm font-semibold text-slate-700"
-            >
-              Fecha de clase
-            </label>
-            <input
-              id="fecha-salon-input"
-              type="date"
-              value={fechaInput}
-              onChange={(event) => handleCambioFecha(event.target.value)}
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base font-medium text-slate-900 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
-            />
           </div>
         </div>
 
-        <div
-          aria-label="Resumen de asistencia"
-          className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4"
-        >
-          <span className="inline-flex min-h-10 items-center rounded-full bg-slate-100 px-3.5 py-1 text-base font-semibold text-slate-900">
-            Total: {resumen.total}
-          </span>
-          <span className="inline-flex min-h-10 items-center rounded-full bg-[#DCFCE7] px-3.5 py-1 text-base font-semibold text-[#166534]">
-            Presentes: {resumen.presentes}
-          </span>
-          <span
-            className={`inline-flex min-h-10 items-center rounded-full px-3.5 py-1 text-base font-semibold ${
-              totalNovedades > 0
-                ? 'bg-[#FEF3C7] text-[#92400E]'
-                : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            Novedades: {totalNovedades}
-          </span>
-          {totalNovedades > 0 ? (
-            <span className="text-sm font-medium text-slate-600">
-              ({resumen.ausentes} aus. · {resumen.tardanzas} tar. ·{' '}
-              {resumen.excusas} exc.)
-            </span>
-          ) : null}
+        <div className="flex items-center gap-gutter-sm shrink-0">
+          <label className="sr-only" htmlFor="fecha-salon-input">
+            Fecha de clase
+          </label>
+          <input
+            id="fecha-salon-input"
+            type="date"
+            value={fechaInput}
+            onChange={(event) => handleCambioFecha(event.target.value)}
+            className="min-h-[40px] rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-sm font-mono text-mono-sm text-light-on-surface focus:border-brand-blue"
+          />
+          <SyncStatusBadge />
         </div>
       </header>
 
-      {feedback ? (
+      {/* Chips horizontales para cambiar entre materias activas */}
+      {materiasActivas.length > 1 && (
         <div
-          role={feedback.tipo === 'error' ? 'alert' : 'status'}
-          aria-live="polite"
-          className={`rounded-2xl border px-4 py-3.5 text-base font-semibold ${
-            feedback.tipo === 'error'
-              ? 'border-red-200 bg-red-50 text-red-900'
-              : feedback.tipo === 'offline'
-                ? 'border-amber-200 bg-[#FEF3C7] text-[#92400E]'
-                : 'border-green-200 bg-[#DCFCE7] text-[#166534]'
-          }`}
+          aria-label="Cambiar de materia activa"
+          className="px-page-margin md:px-gutter-xl pt-gutter-md flex items-center gap-gutter-sm overflow-x-auto"
         >
-          {feedback.texto}
+          {materiasActivas.map((item) => {
+            const active = item.id === carga.id;
+            return (
+              <Link
+                key={item.id}
+                href={`/clase/${item.id}?fecha=${fecha}`}
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[40px] inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-full font-label text-label-sm whitespace-nowrap shrink-0 transition-colors duration-state-change ${
+                  active
+                    ? 'bg-light-primary-container text-light-on-primary-container ring-1 ring-brand-blue'
+                    : 'bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: item.color_hex }}
+                  className="w-2 h-2 rounded-full shrink-0"
+                />
+                <span>
+                  {item.grupoNombre} · {item.materia}
+                </span>
+              </Link>
+            );
+          })}
         </div>
-      ) : null}
+      )}
 
-      <section aria-labelledby="titulo-pase-lista" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2
-              id="titulo-pase-lista"
-              className="text-2xl font-bold tracking-tight text-slate-900"
-            >
-              Pase de lista
-            </h2>
-            <p className="mt-1 text-base text-slate-600">
-              Todos inician en <span className="font-semibold">Presente</span>.
-              Toca únicamente a quienes tengan novedad.
-            </p>
+      {/* Contenido principal del salón */}
+      <main className="px-page-margin md:px-gutter-xl pt-gutter-lg flex flex-col gap-gutter-md">
+        {feedback ? (
+          <div
+            role={feedback.tipo === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            className={`rounded-md border px-gutter-lg py-gutter-md font-label text-label-lg ${
+              feedback.tipo === 'error'
+                ? 'border-absent-red/30 bg-absent-red-bg text-on-absent-red-bg'
+                : feedback.tipo === 'offline'
+                  ? 'border-pending-amber/30 bg-pending-amber-bg text-on-pending-amber-bg'
+                  : 'border-sync-green/30 bg-sync-green-bg text-on-sync-green-bg'
+            }`}
+          >
+            {feedback.texto}
           </div>
+        ) : null}
+
+        {/* Barra de resumen */}
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-wrap items-center gap-gutter-md">
+            <span className="font-label text-label-sm text-light-on-surface-variant">
+              Presente marcado por defecto
+            </span>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              {resumen.presentes} P · {resumen.ausentes} A · {resumen.tardanzas}{' '}
+              T · {resumen.excusas} E
+            </span>
+          </div>
+
+          {estudiantes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setEstudianteObservacion(estudiantes[0] ?? null)}
+              className="min-h-[44px] inline-flex items-center gap-gutter-xs text-light-primary hover:underline px-gutter-sm"
+            >
+              <AulaIcon name="edit_note" className="w-4 h-4 shrink-0" />
+              <span className="font-label text-label-sm whitespace-nowrap">
+                + Nota rápida
+              </span>
+            </button>
+          )}
         </div>
 
         {estudiantes.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-            <p className="text-lg font-bold text-slate-900">
+          <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center shadow-sm flex flex-col items-center gap-gutter-sm">
+            <p className="font-headline text-title-lg text-light-on-surface">
               Este grupo aún no tiene estudiantes activos
             </p>
-            <p className="mt-1 text-base text-slate-600">
-              Importa la lista de estudiantes desde la pantalla principal para iniciar el pase de lista.
+            <p className="font-body text-body-md text-light-on-surface-variant">
+              Importa la lista de estudiantes desde Gestión para iniciar el pase de lista.
             </p>
             <Link
-              href="/"
-              className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#3B82F6] px-5 text-base font-semibold text-white transition-colors hover:bg-blue-600"
+              href="/gestion?tab=estudiantes"
+              className="mt-gutter-sm inline-flex min-h-12 items-center justify-center rounded-md bg-light-primary px-gutter-xl font-label text-label-lg text-light-on-primary transition-opacity duration-state-change hover:opacity-95"
             >
-              Ir a Mis Clases
+              Importar estudiantes
             </Link>
           </div>
         ) : (
           <>
-            <div className="space-y-3">
-              {estudiantes.map((estudiante) => (
-                <FilaEstudianteAsistencia
-                  key={estudiante.estudiante_id}
-                  estudiante={estudiante}
-                  pendienteGuardar={pendientesIds.has(estudiante.estudiante_id)}
-                  guardandoFila={guardandoFilaId === estudiante.estudiante_id}
-                  onCambiarEstado={handleCambiarEstado}
-                  onCambiarExcusa={handleCambiarExcusa}
-                  onGuardarExcusa={handleGuardarExcusa}
-                  onAbrirObservacion={(est) => setEstudianteObservacion(est)}
-                />
-              ))}
-            </div>
+            {/* Buscador instantáneo en cliente */}
+            <label className="relative flex items-center w-full">
+              <span className="sr-only">Filtrar estudiante en lista</span>
+              <AulaIcon
+                name="search"
+                className="w-[18px] h-[18px] absolute left-gutter-md text-light-on-surface-variant pointer-events-none"
+              />
+              <input
+                type="search"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder={`Buscar estudiante en ${nombreGrupo} (nombre o #)...`}
+                className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low pl-10 pr-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue"
+              />
+            </label>
 
-            <div className="sticky bottom-3 z-20 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg sm:static sm:p-4 sm:shadow-xs">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-base font-medium text-slate-700">
-                  {cambiosPendientes.length > 0
-                    ? `${cambiosPendientes.length} ${
-                        cambiosPendientes.length === 1
-                          ? 'cambio pendiente por confirmar'
-                          : 'cambios pendientes por confirmar'
-                      }`
-                    : 'Pase de lista listo para confirmar.'}
-                </p>
-
-                <button
-                  type="button"
-                  disabled={guardandoLote}
-                  onClick={handleGuardarPaseLista}
-                  className="min-h-12 w-full rounded-xl bg-[#3B82F6] px-6 text-base font-semibold text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:opacity-60 sm:w-auto"
-                >
-                  {guardandoLote
-                    ? 'Guardando pase de lista...'
-                    : cambiosPendientes.length > 0
-                      ? `Guardar pase de lista (${cambiosPendientes.length})`
-                      : 'Guardar pase de lista'}
-                </button>
+            {estudiantesFiltrados.length === 0 ? (
+              <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg text-center font-body text-body-md text-light-on-surface-variant">
+                No hay estudiantes que coincidan con &ldquo;{filterText}&rdquo;.
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-col gap-gutter-sm">
+                {estudiantesFiltrados.map((estudiante) => (
+                  <FilaEstudianteAsistencia
+                    key={estudiante.estudiante_id}
+                    estudiante={estudiante}
+                    pendienteGuardar={pendientesIds.has(
+                      estudiante.estudiante_id,
+                    )}
+                    guardandoFila={
+                      guardandoFilaId === estudiante.estudiante_id
+                    }
+                    onCambiarEstado={handleCambiarEstado}
+                    onCambiarExcusa={handleCambiarExcusa}
+                    onGuardarExcusa={handleGuardarExcusa}
+                    onAbrirObservacion={(est) => setEstudianteObservacion(est)}
+                  />
+                ))}
+              </div>
+            )}
           </>
         )}
-      </section>
 
-      <ListaObservacionesDia
-        asignacionId={carga.id}
-        observaciones={observaciones}
-        estudiantes={estudiantes}
-        onAnularObservacion={acciones.anularObservacion}
-        onObservacionAnulada={handleObservacionAnulada}
-      />
+        <ListaObservacionesDia
+          asignacionId={carga.id}
+          observaciones={observaciones}
+          estudiantes={estudiantes}
+          onAnularObservacion={acciones.anularObservacion}
+          onObservacionAnulada={handleObservacionAnulada}
+        />
+      </main>
+
+      {/* Barra inferior fija en vivo sobre BottomNav */}
+      {estudiantes.length > 0 && (
+        <div
+          className={`fixed bottom-14 md:bottom-0 inset-x-0 ${
+            sidebarCollapsed ? 'md:left-20' : 'md:left-60'
+          } z-20 bg-light-surface/95 backdrop-blur-sm border-t border-light-outline-variant px-page-margin md:px-gutter-xl py-gutter-md transition-[left] duration-state-change`}
+        >
+          <div className="max-w-[480px] md:max-w-4xl mx-auto flex items-center justify-between gap-gutter-md">
+            <div className="hidden sm:flex flex-col">
+              <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                {resumen.presentes} P · {resumen.ausentes} A ·{' '}
+                {resumen.tardanzas} T · {resumen.excusas} E
+              </span>
+              <span className="font-label text-label-sm text-light-on-surface-variant">
+                {cambiosPendientes.length > 0
+                  ? `${cambiosPendientes.length} por confirmar`
+                  : 'Al día'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={guardandoLote}
+              onClick={handleGuardarPaseLista}
+              className="min-h-12 flex-1 sm:flex-initial sm:min-w-[240px] inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md bg-light-primary text-light-on-primary shadow-sm hover:opacity-95 active:scale-[0.99] transition-all duration-state-change disabled:opacity-60"
+            >
+              <AulaIcon name="check_circle" className="w-5 h-5 shrink-0" />
+              <span className="font-label text-label-lg whitespace-nowrap">
+                {guardandoLote ? 'Guardando...' : 'Guardar asistencia'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <ObservacionRapidaSheet
         abierto={estudianteObservacion !== null}
         asignacionId={carga.id}
         fecha={fecha}
+        nombreGrupo={nombreGrupo}
         estudiante={estudianteObservacion}
+        estudiantes={estudiantes}
         onCerrar={() => setEstudianteObservacion(null)}
         onGuardar={acciones.crearObservacionRapida}
         onObservacionCreada={handleObservacionCreada}

@@ -9,6 +9,10 @@ import type {
   GrupoItem,
 } from './types';
 
+function formatearNumeroLista(numero: number): string {
+  return String(numero).padStart(2, '0');
+}
+
 type PegadoInteligenteEstudiantesProps = {
   grupos: GrupoItem[];
   onImportarEstudiantes: (input: {
@@ -138,35 +142,37 @@ export function PegadoInteligenteEstudiantes({
 
   if (grupos.length === 0) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h3 className="text-lg font-bold text-slate-900">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-xl shadow-sm">
+        <h3 className="font-headline text-title-lg text-light-on-surface">
           Pegado inteligente de estudiantes
         </h3>
-        <p className="mt-2 text-base text-slate-700">
-          Primero crea al menos un grupo (por ejemplo, <strong>4°</strong> o{' '}
-          <strong>5°</strong>) en la pestaña <strong>Grupos</strong> para poder importar su lista de clase.
+        <p className="mt-gutter-sm font-body text-body-lg text-light-on-surface-variant">
+          Primero crea al menos un grupo (por ejemplo,{' '}
+          <strong className="text-light-on-surface">4°</strong> o{' '}
+          <strong className="text-light-on-surface">5°</strong>) en la pestaña{' '}
+          <strong className="text-light-on-surface">Grupos</strong> para poder importar su lista de clase.
         </p>
       </section>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-slate-900">
+    <div className="flex flex-col gap-gutter-xl">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <div className="flex flex-col gap-gutter-xs">
+          <h3 className="font-headline text-title-lg text-light-on-surface">
             Pegar lista desde Excel o Word
           </h3>
-          <p className="text-base text-slate-600">
-            Copia la columna de nombres de tu planilla y pégala abajo (un estudiante por línea). Se numerarán automáticamente desde el #1.
+          <p className="font-body text-body-md text-light-on-surface-variant">
+            Copia la columna de nombres de tu planilla y pégala abajo (un estudiante por línea). Se numerarán automáticamente desde el #01.
           </p>
         </div>
 
-        <div className="mt-5 space-y-4">
+        <div className="mt-gutter-lg flex flex-col gap-gutter-md">
           {errorMsg ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#EF4444] bg-red-50 px-4 py-3 text-base font-medium text-red-900"
+              className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-absent-red-bg"
             >
               {errorMsg}
             </div>
@@ -175,16 +181,16 @@ export function PegadoInteligenteEstudiantes({
           {successMsg ? (
             <div
               role="status"
-              className="rounded-xl border border-[#22C55E] bg-[#DCFCE7] px-4 py-3 text-base font-medium text-[#166534]"
+              className="rounded-md border border-sync-green/30 bg-sync-green-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-sync-green-bg"
             >
               {successMsg}
             </div>
           ) : null}
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor="import-grupo"
-              className="block text-base font-semibold text-slate-900"
+              className="font-label text-label-lg text-light-on-surface"
             >
               Grupo destino
             </label>
@@ -196,7 +202,7 @@ export function PegadoInteligenteEstudiantes({
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+              className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             >
               {grupos.map((grupo) => (
                 <option key={grupo.id} value={grupo.id}>
@@ -206,10 +212,10 @@ export function PegadoInteligenteEstudiantes({
             </select>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor="import-textarea"
-              className="block text-base font-semibold text-slate-900"
+              className="font-label text-label-lg text-light-on-surface"
             >
               Lista de estudiantes (uno por línea)
             </label>
@@ -225,68 +231,70 @@ export function PegadoInteligenteEstudiantes({
               placeholder={
                 'Ejemplo:\n1. Sofía Ramírez Pérez\n2. Mateo González López\n3. Valentina Muñoz Díaz'
               }
-              className="w-full rounded-xl border border-slate-300 bg-white p-4 text-base leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+              className="w-full rounded-md border border-light-outline-variant bg-light-surface p-gutter-lg font-body text-body-lg leading-relaxed text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
 
           {totalFilas > 0 ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100 px-4 py-3 text-base">
-                <span className="font-semibold text-slate-900">
+            <div className="flex flex-col gap-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-md bg-light-surface-container px-gutter-lg py-gutter-md">
+                <span className="font-label text-label-lg text-light-on-surface tabular-nums">
                   Vista previa: {totalFilas}{' '}
-                  {totalFilas === 1 ? 'estudiante detectado' : 'estudiantes detectados'}
+                  {totalFilas === 1
+                    ? 'estudiante detectado'
+                    : 'estudiantes detectados'}
                 </span>
                 {filasInvalidas > 0 ? (
-                  <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-[#EF4444]">
+                  <span className="rounded-full bg-absent-red-bg px-gutter-md py-gutter-xs font-label text-label-sm text-on-absent-red-bg tabular-nums">
                     {filasInvalidas}{' '}
                     {filasInvalidas === 1 ? 'fila con error' : 'filas con error'}
                   </span>
                 ) : (
-                  <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-sm font-bold text-[#166534]">
+                  <span className="rounded-full bg-sync-green-bg px-gutter-md py-gutter-xs font-label text-label-sm text-on-sync-green-bg">
                     Lista lista para importar
                   </span>
                 )}
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full border-collapse text-left text-base">
-                  <thead className="bg-slate-100 text-sm font-bold uppercase text-slate-700">
+              <div className="overflow-x-auto rounded-md border border-light-outline-variant">
+                <table className="w-full border-collapse text-left">
+                  <thead className="bg-light-surface-container font-label text-label-sm uppercase text-light-on-surface-variant">
                     <tr>
-                      <th className="px-4 py-3">#</th>
-                      <th className="px-4 py-3">Nombre completo</th>
-                      <th className="px-4 py-3">Estado</th>
+                      <th className="px-gutter-lg py-gutter-md">#</th>
+                      <th className="px-gutter-lg py-gutter-md">Nombre completo</th>
+                      <th className="px-gutter-lg py-gutter-md">Estado</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-light-outline-variant font-body text-body-md">
                     {resultadoPreview.filas.map((fila) => (
                       <tr
                         key={`${fila.numero_lista}-${fila.linea_original}`}
                         className={
                           fila.valido
-                            ? 'bg-white text-slate-900'
-                            : 'bg-red-50 text-red-900'
+                            ? 'bg-light-surface-container-low text-light-on-surface'
+                            : 'bg-absent-red-bg text-on-absent-red-bg'
                         }
                       >
-                        <td className="px-4 py-3 font-bold">
-                          #{fila.numero_lista}
+                        <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm tabular-nums">
+                          #{formatearNumeroLista(fila.numero_lista)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-gutter-lg py-gutter-md">
                           <div className="font-medium">
                             {fila.nombre_completo || '(vacío)'}
                           </div>
                           {!fila.valido && fila.error ? (
-                            <p className="mt-1 text-sm font-semibold text-[#EF4444]">
+                            <p className="mt-1 font-label text-label-sm text-on-absent-red-bg">
                               {fila.error}
                             </p>
                           ) : null}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-gutter-lg py-gutter-md">
                           {fila.valido ? (
-                            <span className="inline-flex rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#166534]">
+                            <span className="inline-flex rounded-full bg-sync-green-bg px-gutter-md py-0.5 font-label text-label-sm text-on-sync-green-bg">
                               Válido
                             </span>
                           ) : (
-                            <span className="inline-flex rounded-full border border-[#EF4444] bg-white px-3 py-1 text-xs font-bold text-[#EF4444]">
+                            <span className="inline-flex rounded-full border border-absent-red bg-light-surface-container-low px-gutter-md py-0.5 font-label text-label-sm text-on-absent-red-bg">
                               Revisar
                             </span>
                           )}
@@ -299,12 +307,12 @@ export function PegadoInteligenteEstudiantes({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-gutter-md">
             <button
               type="button"
               disabled={!puedeConfirmar}
               onClick={handleConfirmarImportacion}
-              className="min-h-12 flex-1 rounded-xl bg-[#3B82F6] px-6 text-base font-semibold text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+              className="min-h-12 flex-1 rounded-md bg-light-primary px-gutter-xl font-label text-label-lg text-light-on-primary shadow-sm transition-opacity duration-state-change hover:opacity-95 disabled:cursor-not-allowed disabled:bg-light-surface-container-high disabled:text-light-on-surface-variant"
             >
               {isImporting
                 ? 'Importando estudiantes...'
@@ -315,7 +323,7 @@ export function PegadoInteligenteEstudiantes({
               <button
                 type="button"
                 onClick={() => setTextoPegado('')}
-                className="min-h-12 rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 hover:bg-slate-100"
+                className="min-h-12 rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-label text-label-lg text-light-on-surface hover:bg-light-surface-container"
               >
                 Limpiar texto
               </button>
@@ -324,36 +332,42 @@ export function PegadoInteligenteEstudiantes({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-slate-900">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <h3 className="font-headline text-title-lg text-light-on-surface">
             Estudiantes guardados en{' '}
             {grupos.find((g) => g.id === effectiveGrupoId)?.nombre ?? 'el grupo'}
           </h3>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800">
+          <span className="rounded-full bg-light-surface-container px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface tabular-nums">
             {isLoadingSaved ? 'Cargando...' : `${estudiantesGuardados.length}`}
           </span>
         </div>
 
         {isLoadingSaved ? (
-          <p className="mt-4 text-base text-slate-600">
+          <p className="mt-gutter-lg font-body text-body-md text-light-on-surface-variant">
             Consultando lista guardada...
           </p>
         ) : estudiantesGuardados.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-base text-slate-700">
-            Este grupo todavía no tiene estudiantes guardados. Pega tu lista arriba y presiona <strong>Confirmar e importar lista</strong>.
+          <p className="mt-gutter-lg rounded-md border border-dashed border-light-outline-variant bg-light-surface p-gutter-lg font-body text-body-md text-light-on-surface-variant">
+            Este grupo todavía no tiene estudiantes guardados. Pega tu lista arriba y presiona{' '}
+            <strong className="text-light-on-surface">
+              Confirmar e importar lista
+            </strong>
+            .
           </p>
         ) : (
-          <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ol className="mt-gutter-lg grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
             {estudiantesGuardados.map((estudiante) => (
               <li
                 key={estudiante.id}
-                className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-base text-slate-900"
+                className="flex items-center gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface"
               >
-                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-white px-2 text-sm font-bold text-slate-700 border border-slate-200">
-                  #{estudiante.numero_lista}
+                <span className="inline-flex h-7 min-w-9 items-center justify-center rounded-sm bg-light-surface-container px-gutter-sm font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                  #{formatearNumeroLista(estudiante.numero_lista)}
                 </span>
-                <span className="font-medium">{estudiante.nombre_completo}</span>
+                <span className="font-medium truncate">
+                  {estudiante.nombre_completo}
+                </span>
               </li>
             ))}
           </ol>

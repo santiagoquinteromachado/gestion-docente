@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,6 +15,7 @@ import type {
   EstudianteSalonItem,
   ObservacionSalonItem,
 } from '@/features/asistencia/components/types';
+import { AulaIcon } from '@/shared/ui/AulaIcons';
 import { ObservacionSchema } from '../schemas/observacion.schema';
 
 interface SpeechRecognitionAlternativeLike {
@@ -96,11 +98,21 @@ function traducirErrorVoz(errorCode: string): string {
   }
 }
 
+function normalizarTexto(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 type ObservacionRapidaSheetProps = {
   abierto: boolean;
   asignacionId: string;
   fecha: string;
+  nombreGrupo: string;
   estudiante: EstudianteSalonItem | null;
+  estudiantes?: EstudianteSalonItem[];
   onCerrar: () => void;
   onGuardar: (input: {
     asignacion_id: string;
@@ -129,14 +141,22 @@ export function ObservacionRapidaSheet({
   abierto,
   asignacionId,
   fecha,
+  nombreGrupo,
   estudiante,
+  estudiantes = [],
   onCerrar,
   onGuardar,
   onObservacionCreada,
 }: ObservacionRapidaSheetProps) {
   const sessionKey = `${abierto ? 'open' : 'closed'}-${estudiante?.estudiante_id ?? 'none'}`;
   const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
-  const [categoria, setCategoria] = useState<CategoriaObservacionUI>('CONVIVENCIA');
+  const [selectedEstudianteId, setSelectedEstudianteId] = useState<string>(
+    estudiante?.estudiante_id ?? '',
+  );
+  const [pickingStudent, setPickingStudent] = useState(false);
+  const [studentQuery, setStudentQuery] = useState('');
+  const [categoria, setCategoria] =
+    useState<CategoriaObservacionUI>('PARTICIPACION');
   const [notaRapida, setNotaRapida] = useState('');
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -154,13 +174,42 @@ export function ObservacionRapidaSheet({
 
   if (sessionKey !== prevSessionKey) {
     setPrevSessionKey(sessionKey);
-    setCategoria('CONVIVENCIA');
+    setSelectedEstudianteId(estudiante?.estudiante_id ?? '');
+    setPickingStudent(false);
+    setStudentQuery('');
+    setCategoria('PARTICIPACION');
     setNotaRapida('');
     setTocado(false);
     setErrorServidor(null);
     setMensajeVoz(null);
     setEscuchando(false);
   }
+
+  const estudianteActivo = useMemo(() => {
+    if (estudiantes.length > 0) {
+      return (
+        estudiantes.find((item) => item.estudiante_id === selectedEstudianteId) ??
+        estudiante ??
+        estudiantes[0] ??
+        null
+      );
+    }
+    return estudiante;
+  }, [estudiantes, selectedEstudianteId, estudiante]);
+
+  const estudiantesFiltrados = useMemo(() => {
+    const q = normalizarTexto(studentQuery);
+    if (!q) return estudiantes;
+    return estudiantes.filter((st) => {
+      const numeroPad = String(st.numero_lista).padStart(2, '0');
+      const numeroSimple = String(st.numero_lista);
+      return (
+        normalizarTexto(st.nombre_completo).includes(q) ||
+        numeroPad.includes(q) ||
+        numeroSimple === q
+      );
+    });
+  }, [estudiantes, studentQuery]);
 
   const cerrarConLimpieza = useCallback(() => {
     recognitionRef.current?.abort();
@@ -195,13 +244,13 @@ export function ObservacionRapidaSheet({
     };
   }, []);
 
-  if (!abierto || !estudiante) {
+  if (!abierto || !estudianteActivo) {
     return null;
   }
 
   const validacion = ObservacionSchema.safeParse({
     asignacion_id: asignacionId,
-    estudiante_id: estudiante.estudiante_id,
+    estudiante_id: estudianteActivo.estudiante_id,
     fecha,
     categoria,
     nota_rapida: notaRapida,
@@ -313,9 +362,11 @@ export function ObservacionRapidaSheet({
     }
   }
 
+  const numeroActivo = String(estudianteActivo.numero_lista).padStart(2, '0');
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 bg-light-on-surface/45 backdrop-blur-[2px] flex items-stretch md:items-center justify-center md:p-gutter-lg"
       onClick={(event) => {
         if (event.target === event.currentTarget && !guardando) {
           cerrarConLimpieza();
@@ -325,162 +376,263 @@ export function ObservacionRapidaSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="titulo-observacion-rapida"
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6"
+        aria-labelledby="obs-modal-title"
+        className="w-full max-w-[480px] md:max-w-lg min-h-screen md:min-h-0 md:max-h-[92vh] bg-light-surface-container-low md:rounded-xl md:border md:border-light-outline-variant md:shadow-xl flex flex-col justify-between overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Observación rápida
-            </p>
-            <h2
-              id="titulo-observacion-rapida"
-              className="mt-0.5 text-xl font-bold text-slate-900"
+        <header className="px-page-margin py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-gutter-sm">
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={cerrarConLimpieza}
+              aria-label="Cerrar observación rápida"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container text-light-on-surface transition-colors duration-state-change disabled:opacity-60"
             >
-              #{estudiante.numero_lista} · {estudiante.nombre_completo}
+              <AulaIcon name="close" className="w-5 h-5" />
+            </button>
+            <h2
+              id="obs-modal-title"
+              className="font-headline text-title-lg text-light-on-surface"
+            >
+              Observación rápida
             </h2>
           </div>
 
-          <button
-            type="button"
-            disabled={guardando}
-            onClick={cerrarConLimpieza}
-            className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-base font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:opacity-60"
-          >
-            Cerrar
-          </button>
-        </div>
+          <span className="font-mono text-mono-sm text-light-on-surface-variant bg-light-surface-container px-gutter-md py-gutter-xs rounded-full">
+            {nombreGrupo}
+          </span>
+        </header>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-5" noValidate>
-          <div className="space-y-2">
-            <span className="block text-base font-semibold text-slate-900">
-              Categoría
-            </span>
-            <div
-              role="group"
-              aria-label="Categoría de observación"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
-            >
-              {CATEGORIAS_OBSERVACION.map((opcion) => {
-                const activa = categoria === opcion.value;
-                return (
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex-1 flex flex-col justify-between overflow-hidden"
+        >
+          <div className="flex-1 px-page-margin py-gutter-xl flex flex-col gap-gutter-xl overflow-y-auto">
+            {/* Selector de estudiante del grupo */}
+            <div className="flex flex-col gap-gutter-sm">
+              <div className="flex items-center justify-between p-gutter-md rounded-lg bg-light-surface border border-light-outline-variant">
+                <div className="flex items-center gap-gutter-md min-w-0">
+                  <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-md bg-light-primary-container text-light-on-primary-container font-mono text-mono-sm font-semibold px-gutter-sm tabular-nums shrink-0">
+                    #{numeroActivo}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-headline text-title-md text-light-on-surface truncate">
+                      {estudianteActivo.nombre_completo}
+                    </p>
+                    <p className="font-label text-label-sm text-light-on-surface-variant">
+                      Lista #{numeroActivo} · {nombreGrupo}
+                    </p>
+                  </div>
+                </div>
+
+                {estudiantes.length > 1 && (
                   <button
-                    key={opcion.value}
                     type="button"
-                    aria-pressed={activa}
-                    onClick={() => setCategoria(opcion.value)}
-                    className={`min-h-12 rounded-xl border px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
-                      activa
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                    onClick={() => setPickingStudent((v) => !v)}
+                    className="min-h-[44px] text-light-primary font-label text-label-lg px-gutter-sm shrink-0 hover:underline"
+                  >
+                    {pickingStudent ? 'Listo' : 'Cambiar'}
+                  </button>
+                )}
+              </div>
+
+              {pickingStudent && estudiantes.length > 1 && (
+                <div className="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-sm flex flex-col gap-gutter-sm">
+                  <input
+                    type="search"
+                    value={studentQuery}
+                    onChange={(e) => setStudentQuery(e.target.value)}
+                    placeholder="Buscar estudiante por nombre o #..."
+                    className="min-h-11 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface"
+                  />
+                  <div className="max-h-40 overflow-y-auto divide-y divide-light-outline-variant">
+                    {estudiantesFiltrados.map((st) => {
+                      const num = String(st.numero_lista).padStart(2, '0');
+                      const activo =
+                        st.estudiante_id === estudianteActivo.estudiante_id;
+                      return (
+                        <button
+                          key={st.estudiante_id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedEstudianteId(st.estudiante_id);
+                            setPickingStudent(false);
+                          }}
+                          className={`min-h-11 w-full px-gutter-sm py-gutter-xs flex items-center justify-between text-left hover:bg-light-surface-container rounded-sm ${
+                            activo
+                              ? 'text-light-primary font-semibold'
+                              : 'text-light-on-surface'
+                          }`}
+                        >
+                          <span className="font-body text-body-md truncate">
+                            <span className="font-mono text-mono-sm mr-2 tabular-nums">
+                              #{num}
+                            </span>
+                            {st.nombre_completo}
+                          </span>
+                          {activo && (
+                            <AulaIcon
+                              name="check"
+                              className="w-4 h-4 shrink-0"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 5 Categorías */}
+            <section
+              aria-labelledby="categoria-label"
+              className="flex flex-col gap-gutter-sm"
+            >
+              <span
+                id="categoria-label"
+                className="font-label text-label-lg text-light-on-surface"
+              >
+                Categoría
+              </span>
+              <div
+                className="flex flex-wrap gap-gutter-sm"
+                role="radiogroup"
+                aria-label="Categoría de observación"
+              >
+                {CATEGORIAS_OBSERVACION.map((opcion) => {
+                  const activa = categoria === opcion.value;
+                  return (
+                    <button
+                      key={opcion.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={activa}
+                      onClick={() => setCategoria(opcion.value)}
+                      className={`min-h-[44px] px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-state-change ${
+                        activa
+                          ? 'bg-light-primary-container text-light-on-primary-container ring-1 ring-brand-blue'
+                          : 'bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface'
+                      }`}
+                    >
+                      {opcion.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Nota + Dictado por voz Web Speech API */}
+            <section className="flex flex-col gap-gutter-sm flex-1">
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <label
+                  htmlFor="nota-rapida-input"
+                  className="font-label text-label-lg text-light-on-surface"
+                >
+                  Observación del aula
+                </label>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                  {notaRapida.trim().length}/1000
+                </span>
+              </div>
+
+              <div className="relative flex-1 flex flex-col">
+                <textarea
+                  id="nota-rapida-input"
+                  rows={5}
+                  maxLength={1000}
+                  value={notaRapida}
+                  onChange={(event) => {
+                    setNotaRapida(event.target.value);
+                    if (!tocado) {
+                      setTocado(true);
+                    }
+                  }}
+                  placeholder="Escribe o dicta lo que observaste en clase..."
+                  className="w-full flex-1 min-h-[160px] rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg pb-16 font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 resize-none"
+                />
+
+                <div className="absolute bottom-gutter-md right-gutter-md flex items-center gap-gutter-sm">
+                  {escuchando && (
+                    <span className="font-label text-label-sm text-light-primary">
+                      Escuchando...
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={guardando}
+                    onClick={alternarDictadoVoz}
+                    aria-label="Dictado por voz"
+                    aria-pressed={escuchando}
+                    className={`inline-flex items-center gap-gutter-xs px-gutter-md h-11 rounded-full shadow-sm transition-colors duration-state-change disabled:opacity-60 ${
+                      escuchando
+                        ? 'bg-absent-red-bg text-on-absent-red-bg ring-1 ring-absent-red'
+                        : 'bg-light-primary-container text-light-on-primary-container hover:opacity-90'
                     }`}
                   >
-                    {opcion.label}
+                    <AulaIcon
+                      name={escuchando ? 'mic_off' : 'mic'}
+                      className="w-5 h-5 shrink-0"
+                    />
+                    <span className="font-label text-label-lg">
+                      {escuchando ? 'Detener' : 'Dictar'}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="nota-rapida-input"
-                className="text-base font-semibold text-slate-900"
-              >
-                Observación del aula
-              </label>
-
-              <button
-                type="button"
-                disabled={guardando}
-                onClick={alternarDictadoVoz}
-                className={`inline-flex min-h-12 items-center gap-2 rounded-xl border px-3.5 text-base font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:opacity-60 ${
-                  escuchando
-                    ? 'border-[#EF4444] bg-[#EF4444] text-white'
-                    : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <span>{escuchando ? 'Detener dictado' : 'Dictar por voz'}</span>
-              </button>
-            </div>
-
-            {escuchando ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="inline-flex items-center gap-2 rounded-full bg-[#FEF3C7] px-3.5 py-1.5 text-sm font-semibold text-[#92400E]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F59E0B]"
-                />
-                <span>Escuchando... habla claro en español</span>
+                </div>
               </div>
-            ) : null}
 
-            {!soportaVoz ? (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700">
-                Tu navegador no soporta dictado por voz. Puedes escribir la observación directamente.
-              </p>
-            ) : null}
+              {!soportaVoz ? (
+                <p className="rounded-md border border-light-outline-variant bg-light-surface-container px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">
+                  Tu navegador no soporta dictado por voz. Puedes escribir la observación directamente.
+                </p>
+              ) : null}
 
-            {mensajeVoz ? (
-              <p
-                role="status"
-                className="rounded-xl border border-amber-200 bg-[#FEF3C7] px-3.5 py-2.5 text-sm font-medium text-[#92400E]"
-              >
-                {mensajeVoz}
-              </p>
-            ) : null}
+              {mensajeVoz ? (
+                <p
+                  role="status"
+                  className="rounded-md border border-pending-amber/30 bg-pending-amber-bg px-gutter-md py-gutter-sm font-body text-body-md text-on-pending-amber-bg"
+                >
+                  {mensajeVoz}
+                </p>
+              ) : null}
 
-            <textarea
-              id="nota-rapida-input"
-              rows={4}
-              maxLength={1000}
-              value={notaRapida}
-              onChange={(event) => {
-                setNotaRapida(event.target.value);
-                if (!tocado) {
-                  setTocado(true);
-                }
-              }}
-              placeholder="Ej: Participó activamente en el taller de lectura y ayudó a sus compañeros."
-              className="min-h-28 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               {tocado && errorValidacion ? (
-                <p role="alert" className="font-semibold text-[#EF4444]">
+                <p
+                  role="alert"
+                  className="font-label text-label-sm text-on-absent-red-bg"
+                >
                   {errorValidacion}
                 </p>
               ) : (
-                <span className="text-slate-600">
+                <span className="font-label text-label-sm text-light-on-surface-variant">
                   Mínimo 5 caracteres para guardar.
                 </span>
               )}
-              <span className="font-medium text-slate-500">
-                {notaRapida.trim().length}/1000
-              </span>
-            </div>
+
+              {errorServidor ? (
+                <p
+                  role="alert"
+                  className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-md py-gutter-sm font-body text-body-md text-on-absent-red-bg"
+                >
+                  {errorServidor}
+                </p>
+              ) : null}
+            </section>
           </div>
 
-          {errorServidor ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-base font-medium text-red-800"
+          <footer className="px-page-margin py-gutter-lg border-t border-light-outline-variant bg-light-surface-container-low shrink-0">
+            <button
+              type="submit"
+              disabled={guardando}
+              className="min-h-12 w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md bg-light-primary text-light-on-primary shadow-sm hover:opacity-95 transition-opacity duration-state-change disabled:opacity-60"
             >
-              {errorServidor}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={guardando}
-            className="min-h-12 w-full rounded-xl bg-[#3B82F6] px-4 text-base font-semibold text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:opacity-60"
-          >
-            {guardando ? 'Guardando observación...' : 'Guardar observación'}
-          </button>
+              <AulaIcon name="check" className="w-5 h-5 shrink-0" />
+              <span className="font-label text-label-lg">
+                {guardando ? 'Guardando observación...' : 'Guardar observación'}
+              </span>
+            </button>
+          </footer>
         </form>
       </div>
     </div>

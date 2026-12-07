@@ -9,7 +9,9 @@ import {
   ActualizarPlaneacionSchema,
   CambiarEjecucionPlaneacionSchema,
   CrearPlaneacionSchema,
+  EliminarGuiaPlaneacionSchema,
   EliminarPlaneacionSchema,
+  ObtenerUrlFirmadaGuiaSchema,
   normalizarRecursosUrls,
 } from '@/features/planeacion/schemas/planeacion.schema';
 import { createPlaneacionService } from '@/features/planeacion/services/planeacion.service';
@@ -56,6 +58,7 @@ export async function crearPlaneacionAction(
       parsed.data,
     );
     revalidatePath('/planeacion');
+    revalidatePath('/auditoria');
 
     return {
       ok: true,
@@ -108,6 +111,7 @@ export async function actualizarPlaneacionAction(
       supabase,
     ).actualizarPlaneacion(parsed.data);
     revalidatePath('/planeacion');
+    revalidatePath('/auditoria');
 
     return {
       ok: true,
@@ -160,6 +164,7 @@ export async function cambiarEjecucionPlaneacionAction(
       supabase,
     ).cambiarEjecucionPlaneacion(parsed.data);
     revalidatePath('/planeacion');
+    revalidatePath('/auditoria');
 
     return {
       ok: true,
@@ -206,6 +211,7 @@ export async function eliminarPlaneacionAction(
   try {
     await createPlaneacionService(supabase).eliminarPlaneacion(parsed.data);
     revalidatePath('/planeacion');
+    revalidatePath('/auditoria');
 
     return {
       ok: true,
@@ -218,6 +224,102 @@ export async function eliminarPlaneacionAction(
       error: toSafeUserMessage(
         error,
         'No fue posible eliminar la planeación. Intenta de nuevo.',
+      ),
+    };
+  }
+}
+
+export async function obtenerUrlFirmadaGuiaAction(
+  input: unknown,
+): Promise<
+  AccionPlaneacionResultado<{
+    signedUrl: string;
+    path: string;
+    expiresIn: number;
+  }>
+> {
+  const parsed = ObtenerUrlFirmadaGuiaSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'No fue posible identificar la guía seleccionada.',
+    };
+  }
+
+  const supabase = await getClienteAutenticado();
+  if (!supabase) {
+    return {
+      ok: false,
+      error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+    };
+  }
+
+  try {
+    const data = await createPlaneacionService(supabase).obtenerUrlFirmadaGuia(
+      parsed.data,
+    );
+
+    return {
+      ok: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeUserMessage(
+        error,
+        'No fue posible abrir la guía adjunta. Intenta de nuevo.',
+      ),
+    };
+  }
+}
+
+export async function eliminarGuiaPlaneacionAction(
+  input: unknown,
+): Promise<
+  AccionPlaneacionResultado<{ planeacionId: string; pathEliminado: string }>
+> {
+  const parsed = EliminarGuiaPlaneacionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'No fue posible identificar la guía a eliminar.',
+    };
+  }
+
+  const supabase = await getClienteAutenticado();
+  if (!supabase) {
+    return {
+      ok: false,
+      error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+    };
+  }
+
+  try {
+    const resultado = await createPlaneacionService(
+      supabase,
+    ).eliminarGuiaPlaneacion(parsed.data);
+    revalidatePath('/planeacion');
+    revalidatePath('/auditoria');
+
+    return {
+      ok: true,
+      data: {
+        planeacionId: resultado.planeacion.id,
+        pathEliminado: resultado.pathEliminado,
+      },
+      message: 'Guía eliminada correctamente.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeUserMessage(
+        error,
+        'No fue posible eliminar la guía adjunta. Intenta de nuevo.',
       ),
     };
   }

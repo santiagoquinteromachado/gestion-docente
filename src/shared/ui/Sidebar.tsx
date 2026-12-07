@@ -32,6 +32,12 @@ const NAV_DESTINATIONS: NavDestination[] = [
     isActive: (pathname) => pathname.startsWith('/planeacion'),
   },
   {
+    href: '/auditoria',
+    label: 'Auditoría',
+    icon: 'clipboard_list',
+    isActive: (pathname) => pathname.startsWith('/auditoria'),
+  },
+  {
     href: '/gestion',
     label: 'Gestión',
     icon: 'layers',

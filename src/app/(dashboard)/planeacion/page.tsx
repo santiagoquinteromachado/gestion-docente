@@ -75,6 +75,9 @@ async function PlaneacionContenido() {
       : null,
   }));
 
+  const fechaHoy = obtenerFechaAulaHoy();
+  const anioActual = Number(fechaHoy.slice(0, 4));
+
   const materiasActivas: MateriaPlaneacionItem[] = resumen.cargas
     .filter((carga) => carga.activa)
     .map((carga) => ({
@@ -83,10 +86,8 @@ async function PlaneacionContenido() {
       color_hex: carga.color_hex,
       grupoNombre: carga.grupo?.nombre ?? 'Grupo',
       grupoId: carga.grupo_id,
-      anioLectivo: carga.grupo?.anio_lectivo ?? new Date().getFullYear(),
+      anioLectivo: carga.grupo?.anio_lectivo ?? anioActual,
     }));
-
-  const fechaHoy = obtenerFechaAulaHoy();
 
   return (
     <PlaneacionBridge

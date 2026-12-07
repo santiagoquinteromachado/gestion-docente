@@ -6,7 +6,7 @@ import {
   offlineQueue,
   type OfflineQueue,
 } from '@/shared/supabase/offlineQueue';
-import type { Database } from '@/shared/supabase/types';
+import type { Database, Json } from '@/shared/supabase/types';
 import { parseOrThrow, requireDocenteId } from '@/shared/utils/serviceHelpers';
 import {
   createPlaneacionRepository,
@@ -15,13 +15,31 @@ import {
 } from '../repositories/planeacion.repository';
 import {
   ActualizarPlaneacionSchema,
+  BUCKET_GUIAS,
   CambiarEjecucionPlaneacionSchema,
   CrearPlaneacionSchema,
+  EliminarGuiaPlaneacionSchema,
   EliminarPlaneacionSchema,
+  MAX_TAMANO_GUIA_BYTES,
+  ObtenerUrlFirmadaGuiaSchema,
+  esRecursoStorageGuia,
+  normalizarRecursosUrls,
+  type RecursoStorageGuia,
 } from '../schemas/planeacion.schema';
+import {
+  SIGNED_URL_TTL_SEGUNDOS,
+  construirRutaGuiaStorage,
+  perteneceRutaGuiaADocente,
+  validarArchivoGuia,
+  validarFirmaBinariaGuia,
+  validarPropiedadRutaGuia,
+} from './guiasStorage';
 
 const AsignacionIdSchema = z.uuid(
   'El identificador de la asignación no es válido.',
+);
+const PlaneacionIdSchema = z.uuid(
+  'El identificador de la planeación no es válido.',
 );
 
 function normalizarTextoBusqueda(texto: string): string {
@@ -38,6 +56,16 @@ export type ConteosPlaneaciones = {
   total: number;
   pendientes: number;
   ejecutadas: number;
+};
+
+export type SubirGuiaPlaneacionInput = {
+  planeacionId: string;
+  archivo: {
+    nombre: string;
+    mimeType: string;
+    tamanoBytes: number;
+    bytes: ArrayBuffer | Uint8Array;
+  };
 };
 
 /**
@@ -185,6 +213,15 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
       const datos = parseOrThrow(CrearPlaneacionSchema, input);
       const docenteId = await requireDocenteId(supabase);
 
+      for (const recurso of datos.recursos_urls) {
+        if (esRecursoStorageGuia(recurso)) {
+          throw new DomainError(
+            'Las guías privadas solo pueden adjuntarse después de crear la planeación.',
+            'FORBIDDEN',
+          );
+        }
+      }
+
       await assertAsignacionDelDocente(datos.asignacion_id, docenteId);
 
       const objetivo =
@@ -198,7 +235,7 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
         fecha_clase: datos.fecha_clase,
         tema: datos.tema,
         objetivo_pedagogico: objetivo,
-        recursos_urls: datos.recursos_urls,
+        recursos_urls: datos.recursos_urls as unknown as Json,
         ejecutada: datos.ejecutada,
       });
     },
@@ -207,8 +244,29 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
       const datos = parseOrThrow(ActualizarPlaneacionSchema, input);
       const docenteId = await requireDocenteId(supabase);
 
-      await assertPlaneacionDelDocente(datos.id, docenteId);
+      const planeacionActual = await assertPlaneacionDelDocente(
+        datos.id,
+        docenteId,
+      );
       await assertAsignacionDelDocente(datos.asignacion_id, docenteId);
+
+      const rutasActuales = new Set(
+        normalizarRecursosUrls(planeacionActual.recursos_urls)
+          .filter(esRecursoStorageGuia)
+          .map((recurso) => recurso.path),
+      );
+
+      for (const recurso of datos.recursos_urls) {
+        if (esRecursoStorageGuia(recurso)) {
+          validarPropiedadRutaGuia(recurso.path, docenteId, datos.id);
+          if (!rutasActuales.has(recurso.path)) {
+            throw new DomainError(
+              'No tienes permiso para asociar una guía ajena a esta planeación.',
+              'FORBIDDEN',
+            );
+          }
+        }
+      }
 
       const objetivo =
         datos.objetivo_pedagogico && datos.objetivo_pedagogico.length > 0
@@ -220,7 +278,7 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
         fecha_clase: datos.fecha_clase,
         tema: datos.tema,
         objetivo_pedagogico: objetivo,
-        recursos_urls: datos.recursos_urls,
+        recursos_urls: datos.recursos_urls as unknown as Json,
         ejecutada: datos.ejecutada,
       });
     },
@@ -238,9 +296,223 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
       const datos = parseOrThrow(EliminarPlaneacionSchema, input);
       const docenteId = await requireDocenteId(supabase);
 
-      await assertPlaneacionDelDocente(datos.id, docenteId);
+      const planeacion = await assertPlaneacionDelDocente(datos.id, docenteId);
+      const storagePaths = normalizarRecursosUrls(planeacion.recursos_urls)
+        .filter(esRecursoStorageGuia)
+        .filter((recurso) =>
+          perteneceRutaGuiaADocente(recurso.path, docenteId, datos.id),
+        )
+        .map((recurso) => recurso.path);
 
       await planeacionRepo.remove(datos.id, docenteId);
+
+      if (storagePaths.length > 0) {
+        await supabase.storage.from(BUCKET_GUIAS).remove(storagePaths);
+      }
+    },
+
+    async subirGuiaPlaneacion(
+      input: SubirGuiaPlaneacionInput,
+    ): Promise<{ planeacion: PlaneacionRow; recurso: RecursoStorageGuia }> {
+      const planeacionId = parseOrThrow(PlaneacionIdSchema, input?.planeacionId);
+      const docenteId = await requireDocenteId(supabase);
+
+      if (
+        !input?.archivo ||
+        (!(input.archivo.bytes instanceof ArrayBuffer) &&
+          !(input.archivo.bytes instanceof Uint8Array))
+      ) {
+        throw new DomainError(
+          'Debes seleccionar un archivo válido para subir.',
+          'VALIDATION_ERROR',
+        );
+      }
+
+      const archivoValidado = validarArchivoGuia({
+        nombre: input.archivo.nombre,
+        mimeType: input.archivo.mimeType,
+        tamanoBytes: input.archivo.tamanoBytes,
+      });
+
+      const payloadBytes =
+        input.archivo.bytes instanceof Uint8Array
+          ? input.archivo.bytes
+          : new Uint8Array(input.archivo.bytes);
+
+      if (
+        payloadBytes.byteLength <= 0 ||
+        payloadBytes.byteLength > MAX_TAMANO_GUIA_BYTES ||
+        payloadBytes.byteLength !== archivoValidado.tamanoBytes
+      ) {
+        throw new DomainError(
+          'El tamaño real del archivo no coincide o supera el límite de 5 MB.',
+          'VALIDATION_ERROR',
+        );
+      }
+
+      validarFirmaBinariaGuia(payloadBytes, archivoValidado.mimeType);
+
+      const planeacion = await assertPlaneacionDelDocente(
+        planeacionId,
+        docenteId,
+      );
+      const actuales = normalizarRecursosUrls(planeacion.recursos_urls);
+
+      if (actuales.length >= 10) {
+        throw new DomainError(
+          'Puedes adjuntar máximo 10 recursos por clase.',
+          'VALIDATION_ERROR',
+        );
+      }
+
+      const path = construirRutaGuiaStorage(
+        docenteId,
+        planeacionId,
+        archivoValidado.nombre,
+        archivoValidado.mimeType,
+      );
+
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET_GUIAS)
+        .upload(path, payloadBytes, {
+          contentType: archivoValidado.mimeType,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new DomainError(
+          'No fue posible subir la guía adjunta. Intenta de nuevo.',
+          'CONFLICT',
+        );
+      }
+
+      const nuevoRecurso: RecursoStorageGuia = {
+        tipo: 'storage',
+        bucket: BUCKET_GUIAS,
+        path,
+        nombre: archivoValidado.nombre,
+        mimeType: archivoValidado.mimeType,
+        tamanoBytes: archivoValidado.tamanoBytes,
+      };
+
+      try {
+        const planeacionActualizada = await planeacionRepo.update(
+          planeacionId,
+          docenteId,
+          {
+            recursos_urls: [...actuales, nuevoRecurso] as unknown as Json,
+          },
+        );
+
+        return {
+          planeacion: planeacionActualizada,
+          recurso: nuevoRecurso,
+        };
+      } catch (error) {
+        try {
+          await supabase.storage.from(BUCKET_GUIAS).remove([path]);
+        } catch {
+          // Rollback best-effort si falló la persistencia en base de datos.
+        }
+        throw error;
+      }
+    },
+
+    async obtenerUrlFirmadaGuia(
+      input: unknown,
+    ): Promise<{ signedUrl: string; path: string; expiresIn: number }> {
+      const datos = parseOrThrow(ObtenerUrlFirmadaGuiaSchema, input);
+      const docenteId = await requireDocenteId(supabase);
+
+      validarPropiedadRutaGuia(datos.path, docenteId, datos.planeacionId);
+
+      const planeacion = await assertPlaneacionDelDocente(
+        datos.planeacionId,
+        docenteId,
+      );
+
+      const existeEnPlaneacion = normalizarRecursosUrls(planeacion.recursos_urls)
+        .filter(esRecursoStorageGuia)
+        .some((recurso) => recurso.path === datos.path);
+
+      if (!existeEnPlaneacion) {
+        throw new DomainError(
+          'La guía solicitada no pertenece a esta planeación.',
+          'NOT_FOUND',
+        );
+      }
+
+      const { data, error } = await supabase.storage
+        .from(BUCKET_GUIAS)
+        .createSignedUrl(datos.path, SIGNED_URL_TTL_SEGUNDOS);
+
+      if (error || !data?.signedUrl) {
+        throw new DomainError(
+          'No fue posible generar el enlace temporal de la guía.',
+          'DOMAIN_RULE',
+        );
+      }
+
+      return {
+        signedUrl: data.signedUrl,
+        path: datos.path,
+        expiresIn: SIGNED_URL_TTL_SEGUNDOS,
+      };
+    },
+
+    async eliminarGuiaPlaneacion(
+      input: unknown,
+    ): Promise<{ planeacion: PlaneacionRow; pathEliminado: string }> {
+      const datos = parseOrThrow(EliminarGuiaPlaneacionSchema, input);
+      const docenteId = await requireDocenteId(supabase);
+
+      validarPropiedadRutaGuia(datos.path, docenteId, datos.planeacionId);
+
+      const planeacion = await assertPlaneacionDelDocente(
+        datos.planeacionId,
+        docenteId,
+      );
+
+      const recursos = normalizarRecursosUrls(planeacion.recursos_urls);
+      const existeEnPlaneacion = recursos
+        .filter(esRecursoStorageGuia)
+        .some((recurso) => recurso.path === datos.path);
+
+      if (!existeEnPlaneacion) {
+        throw new DomainError(
+          'La guía solicitada no se encuentra adjunta en esta planeación.',
+          'NOT_FOUND',
+        );
+      }
+
+      const { error: removeError } = await supabase.storage
+        .from(BUCKET_GUIAS)
+        .remove([datos.path]);
+
+      if (removeError) {
+        throw new DomainError(
+          'No fue posible eliminar la guía del almacenamiento.',
+          'DOMAIN_RULE',
+        );
+      }
+
+      const restantes = recursos.filter(
+        (recurso) =>
+          !(esRecursoStorageGuia(recurso) && recurso.path === datos.path),
+      );
+
+      const planeacionActualizada = await planeacionRepo.update(
+        datos.planeacionId,
+        docenteId,
+        {
+          recursos_urls: restantes as unknown as Json,
+        },
+      );
+
+      return {
+        planeacion: planeacionActualizada,
+        pathEliminado: datos.path,
+      };
     },
   };
 }

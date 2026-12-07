@@ -1,0 +1,187 @@
+'use server';
+
+import type {
+  AccionAuditoriaResultado,
+  JsonSerializable,
+  ReporteAuditoriaDTO,
+} from '@/features/auditoria/components/types';
+import { FiltroAuditoriaSchema } from '@/features/auditoria/schemas/auditoria.schema';
+import {
+  createAuditoriaService,
+  type ReporteAuditoria,
+} from '@/features/auditoria/services/auditoria.service';
+import { toSafeUserMessage } from '@/shared/errors/DomainError';
+import { createClient } from '@/shared/supabase/server';
+
+function serializarReporteAuditoria(
+  reporte: ReporteAuditoria,
+): ReporteAuditoriaDTO {
+  return {
+    filtros: { ...reporte.filtros },
+    catalogos: {
+      grupos: reporte.catalogos.grupos.map((g) => ({
+        id: g.id,
+        nombre: g.nombre,
+        anio_lectivo: g.anio_lectivo,
+      })),
+      cargas: reporte.catalogos.cargas.map((c) => ({
+        id: c.id,
+        grupo_id: c.grupo_id,
+        materia: c.materia,
+        color_hex: c.color_hex,
+        activa: c.activa,
+        grupo: c.grupo
+          ? {
+              id: c.grupo.id,
+              nombre: c.grupo.nombre,
+              anio_lectivo: c.grupo.anio_lectivo,
+            }
+          : null,
+      })),
+      estudiantes: reporte.catalogos.estudiantes.map((e) => ({
+        id: e.id,
+        grupo_id: e.grupo_id,
+        numero_lista: e.numero_lista,
+        nombre_completo: e.nombre_completo,
+        activo: e.activo,
+      })),
+    },
+    metricas: {
+      asistencias: { ...reporte.metricas.asistencias },
+      observaciones: { ...reporte.metricas.observaciones },
+      planeaciones: { ...reporte.metricas.planeaciones },
+    },
+    asistencias: reporte.asistencias.map((a) => ({
+      id: a.id,
+      fecha: a.fecha,
+      estado: a.estado,
+      observacion_excusa: a.observacion_excusa,
+      estudiante: a.estudiante
+        ? {
+            id: a.estudiante.id,
+            numero_lista: a.estudiante.numero_lista,
+            nombre_completo: a.estudiante.nombre_completo,
+            grupo_id: a.estudiante.grupo_id,
+          }
+        : null,
+      carga: a.carga
+        ? {
+            id: a.carga.id,
+            materia: a.carga.materia,
+            color_hex: a.carga.color_hex,
+            grupo_id: a.carga.grupo_id,
+            grupo: a.carga.grupo
+              ? {
+                  id: a.carga.grupo.id,
+                  nombre: a.carga.grupo.nombre,
+                  anio_lectivo: a.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    })),
+    observaciones: reporte.observaciones.map((o) => ({
+      id: o.id,
+      fecha: o.fecha,
+      categoria: o.categoria,
+      nota_rapida: o.nota_rapida,
+      detalle_formal: o.detalle_formal,
+      revisada_en_pc: o.revisada_en_pc,
+      anulada: o.anulada,
+      motivo_anulacion: o.motivo_anulacion,
+      estudiante: o.estudiante
+        ? {
+            id: o.estudiante.id,
+            numero_lista: o.estudiante.numero_lista,
+            nombre_completo: o.estudiante.nombre_completo,
+            grupo_id: o.estudiante.grupo_id,
+          }
+        : null,
+      carga: o.carga
+        ? {
+            id: o.carga.id,
+            materia: o.carga.materia,
+            color_hex: o.carga.color_hex,
+            grupo_id: o.carga.grupo_id,
+            grupo: o.carga.grupo
+              ? {
+                  id: o.carga.grupo.id,
+                  nombre: o.carga.grupo.nombre,
+                  anio_lectivo: o.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    })),
+    planeaciones: reporte.planeaciones.map((p) => ({
+      id: p.id,
+      fecha_clase: p.fecha_clase,
+      tema: p.tema,
+      objetivo_pedagogico: p.objetivo_pedagogico,
+      ejecutada: p.ejecutada,
+      recursos_urls: p.recursos_urls as JsonSerializable,
+      recursos: p.recursos,
+      carga: p.carga
+        ? {
+            id: p.carga.id,
+            materia: p.carga.materia,
+            color_hex: p.carga.color_hex,
+            grupo_id: p.carga.grupo_id,
+            grupo: p.carga.grupo
+              ? {
+                  id: p.carga.grupo.id,
+                  nombre: p.carga.grupo.nombre,
+                  anio_lectivo: p.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    })),
+  };
+}
+
+export async function consultarAuditoriaAction(
+  input: unknown,
+): Promise<AccionAuditoriaResultado<ReporteAuditoriaDTO>> {
+  const parsed = FiltroAuditoriaSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'Revisa los filtros seleccionados para la auditoría.',
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      ok: false,
+      error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+    };
+  }
+
+  try {
+    const reporte = await createAuditoriaService(
+      supabase,
+    ).consultarReporteAuditoria(parsed.data);
+
+    return {
+      ok: true,
+      data: serializarReporteAuditoria(reporte),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeUserMessage(
+        error,
+        'No fue posible consultar el reporte de auditoría. Intenta de nuevo.',
+      ),
+    };
+  }
+}

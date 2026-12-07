@@ -28,7 +28,12 @@ export type AulaIconName =
   | 'trash'
   | 'link'
   | 'external_link'
-  | 'pencil';
+  | 'pencil'
+  | 'clipboard_list'
+  | 'download'
+  | 'printer'
+  | 'upload'
+  | 'file_text';
 
 type AulaIconProps = SVGProps<SVGSVGElement> & {
   name: AulaIconName;
@@ -319,6 +324,63 @@ export function AulaIcon({
         <svg {...commonProps}>
           <path d="M15.5 5.5 18.5 8.5" />
           <path d="M4 20l1.2-4.4L16.4 4.4a2.1 2.1 0 0 1 3 3L8.2 18.6 4 20Z" />
+        </svg>
+      );
+
+    case 'clipboard_list':
+      return (
+        <svg {...commonProps}>
+          <rect
+            x="5"
+            y="4"
+            width="14"
+            height="17"
+            rx="2"
+            fill={filled ? 'currentColor' : 'none'}
+            fillOpacity={filled ? 0.14 : 0}
+          />
+          <path d="M9 4.5h6a1 1 0 0 0-1-1.5h-4a1 1 0 0 0-1 1.5Z" />
+          <path d="M9 10h6" />
+          <path d="M9 14h6" />
+          <path d="M9 18h4" />
+        </svg>
+      );
+
+    case 'download':
+      return (
+        <svg {...commonProps}>
+          <path d="M12 4v11" />
+          <path d="m7.5 11.5 4.5 4.5 4.5-4.5" />
+          <path d="M4 19h16" />
+        </svg>
+      );
+
+    case 'printer':
+      return (
+        <svg {...commonProps}>
+          <path d="M7 9V4h10v5" />
+          <rect x="4" y="9" width="16" height="8" rx="2" />
+          <path d="M7 15h10v5H7z" />
+          <path d="M17 12h.01" />
+        </svg>
+      );
+
+    case 'upload':
+      return (
+        <svg {...commonProps}>
+          <path d="M12 16V5" />
+          <path d="m7.5 9.5 4.5-4.5 4.5 4.5" />
+          <path d="M4 19h16" />
+        </svg>
+      );
+
+    case 'file_text':
+      return (
+        <svg {...commonProps}>
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+          <path d="M14 3v5h5" />
+          <path d="M9 13h6" />
+          <path d="M9 17h4" />
         </svg>
       );
   }

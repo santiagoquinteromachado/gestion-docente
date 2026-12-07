@@ -1,7 +1,7 @@
 # STATUS — Tablero de Progreso
 
-## Progreso del Sprint Activo (`S3`)
-`[■■■■■]` Fase 5/5 — Sprint `S3` completado
+## Progreso del Sprint Activo (`S4`)
+`[■■■■■]` Fase 5/5 — Sprint `S4` completado
 
 | # | Agente | Estado | Gate | Report |
 |---|---|---|---|---|
@@ -18,11 +18,11 @@
 ## Template Obligatorio para `.agent/reports/NN-<nombre>.md`
 
 ```markdown
-# REPORT — Agente NN: <Nombre> (Sprint S3)
+# REPORT — Agente NN: <Nombre> (Sprint S4)
 
 ## Metadatos
 - Estado: ✅ Completado | ❌ Falló | ⏸️ Bloqueado
-- Sprint: S3
+- Sprint: S4
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |

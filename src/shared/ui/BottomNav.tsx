@@ -37,7 +37,8 @@ const MOBILE_DESTINATIONS: MobileNavItem[] = [
     href: '/cuenta',
     label: 'Cuenta',
     icon: 'person',
-    isActive: (pathname) => pathname.startsWith('/cuenta'),
+    isActive: (pathname) =>
+      pathname.startsWith('/cuenta') || pathname.startsWith('/auditoria'),
   },
 ];
 

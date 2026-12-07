@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AulaIcon } from '@/shared/ui/AulaIcons';
 import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
+import { esRecursoStorageGuia } from '../schemas/planeacion.schema';
 import { FormularioPlaneacionModal } from './FormularioPlaneacionModal';
 import { TarjetaPlaneacion } from './TarjetaPlaneacion';
 import type {
@@ -276,6 +277,111 @@ export function PlaneacionView({
     return true;
   }
 
+  async function handleSubirGuia(
+    planeacionId: string,
+    archivo: File,
+  ): Promise<boolean> {
+    const resultado = await acciones.subirGuiaPlaneacion({
+      planeacionId,
+      archivo,
+    });
+
+    if (!resultado.ok) {
+      setFeedback({
+        tipo: 'error',
+        texto: resultado.error,
+      });
+      return false;
+    }
+
+    const { recurso } = resultado.data;
+    setPlaneaciones((prev) =>
+      prev.map((item) =>
+        item.id === resultado.data.planeacionId
+          ? {
+              ...item,
+              recursos_urls: [...item.recursos_urls, recurso],
+            }
+          : item,
+      ),
+    );
+    setFeedback({
+      tipo: 'exito',
+      texto: resultado.message ?? `Guía "${recurso.nombre}" subida correctamente.`,
+    });
+    return true;
+  }
+
+  async function handleAbrirGuia(planeacionId: string, path: string) {
+    const resultado = await acciones.obtenerUrlFirmadaGuia({
+      planeacionId,
+      path,
+    });
+
+    if (!resultado.ok) {
+      setFeedback({
+        tipo: 'error',
+        texto: resultado.error,
+      });
+      return;
+    }
+
+    if (typeof window !== 'undefined') {
+      const ventana = window.open(
+        resultado.data.signedUrl,
+        '_blank',
+        'noopener,noreferrer',
+      );
+      if (!ventana) {
+        setFeedback({
+          tipo: 'error',
+          texto:
+            'El navegador bloqueó la pestaña emergente. Permite abrir ventanas para ver la guía.',
+        });
+      }
+    }
+  }
+
+  async function handleEliminarGuia(
+    planeacionId: string,
+    path: string,
+  ): Promise<boolean> {
+    const resultado = await acciones.eliminarGuiaPlaneacion({
+      planeacionId,
+      path,
+    });
+
+    if (!resultado.ok) {
+      setFeedback({
+        tipo: 'error',
+        texto: resultado.error,
+      });
+      return false;
+    }
+
+    setPlaneaciones((prev) =>
+      prev.map((item) =>
+        item.id === resultado.data.planeacionId
+          ? {
+              ...item,
+              recursos_urls: item.recursos_urls.filter(
+                (rec) =>
+                  !(
+                    esRecursoStorageGuia(rec) &&
+                    rec.path === resultado.data.pathEliminado
+                  ),
+              ),
+            }
+          : item,
+      ),
+    );
+    setFeedback({
+      tipo: 'exito',
+      texto: resultado.message ?? 'Guía eliminada correctamente.',
+    });
+    return true;
+  }
+
   return (
     <main className="flex-1 min-w-0 px-page-margin md:px-gutter-xl pt-gutter-xl pb-24 md:pb-section flex flex-col gap-gutter-xl max-w-[480px] md:max-w-5xl mx-auto w-full">
       {/* Cabecera */}
@@ -285,7 +391,7 @@ export function PlaneacionView({
             Planeación de clases
           </h1>
           <p className="font-body text-body-lg text-light-on-surface-variant">
-            Organiza temas, objetivos y enlaces de apoyo para cada grupo.
+            Organiza temas, objetivos, enlaces y guías privadas para cada grupo.
           </p>
         </div>
 
@@ -494,6 +600,9 @@ export function PlaneacionView({
               onAlternarEjecucion={handleAlternarEjecucion}
               onEditar={abrirEditarModal}
               onEliminar={handleEliminar}
+              onSubirGuia={handleSubirGuia}
+              onAbrirGuia={handleAbrirGuia}
+              onEliminarGuia={handleEliminarGuia}
             />
           ))}
         </section>

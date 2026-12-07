@@ -6,14 +6,53 @@ import {
   ActualizarPlaneacionSchema,
   CrearPlaneacionSchema,
   RecursoPlaneacionSchema,
+  esRecursoEnlaceObjeto,
+  esRecursoStorageGuia,
+  esRecursoUrlString,
+  type RecursoPlaneacionMixto,
+  type RecursoStorageGuia,
 } from '../schemas/planeacion.schema';
 import type {
   ActualizarPlaneacionPayload,
   CrearPlaneacionPayload,
   MateriaPlaneacionItem,
   PlaneacionItem,
-  RecursoPlaneacionItem,
+  RecursoEnlaceItem,
 } from './types';
+
+function extraerEnlacesEditables(
+  recursos: ReadonlyArray<RecursoPlaneacionMixto>,
+): RecursoEnlaceItem[] {
+  const enlaces: RecursoEnlaceItem[] = [];
+
+  for (const recurso of recursos) {
+    if (esRecursoEnlaceObjeto(recurso)) {
+      enlaces.push({
+        titulo: recurso.titulo,
+        url: recurso.url,
+      });
+    } else if (esRecursoUrlString(recurso)) {
+      enlaces.push({
+        titulo: recurso,
+        url: recurso,
+      });
+    }
+  }
+
+  return enlaces;
+}
+
+function extraerAdjuntosStorage(
+  recursos: ReadonlyArray<RecursoPlaneacionMixto>,
+): RecursoStorageGuia[] {
+  return recursos.filter(esRecursoStorageGuia);
+}
+
+function formatearTamanoCorto(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 type FormularioPlaneacionModalProps = {
   abierto: boolean;
@@ -47,8 +86,11 @@ export function FormularioPlaneacionModal({
   const [objetivoPedagogico, setObjetivoPedagogico] = useState<string>(
     planeacionEditar?.objetivo_pedagogico ?? '',
   );
-  const [recursos, setRecursos] = useState<RecursoPlaneacionItem[]>(
-    planeacionEditar?.recursos_urls ?? [],
+  const [enlaces, setEnlaces] = useState<RecursoEnlaceItem[]>(() =>
+    extraerEnlacesEditables(planeacionEditar?.recursos_urls ?? []),
+  );
+  const [adjuntosStorage, setAdjuntosStorage] = useState<RecursoStorageGuia[]>(
+    () => extraerAdjuntosStorage(planeacionEditar?.recursos_urls ?? []),
   );
   const [ejecutada, setEjecutada] = useState<boolean>(
     planeacionEditar?.ejecutada ?? false,
@@ -69,7 +111,10 @@ export function FormularioPlaneacionModal({
     setFechaClase(planeacionEditar?.fecha_clase ?? fechaHoy);
     setTema(planeacionEditar?.tema ?? '');
     setObjetivoPedagogico(planeacionEditar?.objetivo_pedagogico ?? '');
-    setRecursos(planeacionEditar?.recursos_urls ?? []);
+    setEnlaces(extraerEnlacesEditables(planeacionEditar?.recursos_urls ?? []));
+    setAdjuntosStorage(
+      extraerAdjuntosStorage(planeacionEditar?.recursos_urls ?? []),
+    );
     setEjecutada(planeacionEditar?.ejecutada ?? false);
     setNuevoTituloRecurso('');
     setNuevaUrlRecurso('');
@@ -100,13 +145,19 @@ export function FormularioPlaneacionModal({
   }
 
   const esEdicion = planeacionEditar !== null;
+  const totalRecursos = enlaces.length + adjuntosStorage.length;
+  const recursosCombinados: RecursoPlaneacionMixto[] = [
+    ...enlaces,
+    ...adjuntosStorage,
+  ];
+
   const payloadBase: CrearPlaneacionPayload = {
     asignacion_id: asignacionId,
     fecha_clase: fechaClase,
     tema,
     objetivo_pedagogico:
       objetivoPedagogico.trim().length > 0 ? objetivoPedagogico : null,
-    recursos_urls: recursos,
+    recursos_urls: recursosCombinados,
     ejecutada,
   };
 
@@ -125,7 +176,7 @@ export function FormularioPlaneacionModal({
   function agregarRecurso() {
     setErrorRecurso(null);
 
-    if (recursos.length >= 10) {
+    if (totalRecursos >= 10) {
       setErrorRecurso('Puedes adjuntar máximo 10 recursos por clase.');
       return;
     }
@@ -143,13 +194,13 @@ export function FormularioPlaneacionModal({
       return;
     }
 
-    setRecursos((prev) => [...prev, parsedRecurso.data]);
+    setEnlaces((prev) => [...prev, parsedRecurso.data]);
     setNuevoTituloRecurso('');
     setNuevaUrlRecurso('');
   }
 
-  function eliminarRecurso(index: number) {
-    setRecursos((prev) => prev.filter((_, idx) => idx !== index));
+  function eliminarEnlace(index: number) {
+    setEnlaces((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -330,7 +381,7 @@ export function FormularioPlaneacionModal({
               />
             </div>
 
-            {/* Recursos URLs */}
+            {/* Enlaces externos y guías privadas preservadas */}
             <section
               aria-labelledby="plan-recursos-heading"
               className="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md flex flex-col gap-gutter-sm"
@@ -338,15 +389,44 @@ export function FormularioPlaneacionModal({
               <div className="flex items-center justify-between gap-gutter-sm">
                 <h3
                   id="plan-recursos-heading"
-                  className="font-label text-label-lg text-light-on-surface"
+                  className="font-label text-label-lg text-light-on-surface tabular-nums"
                 >
-                  Recursos y enlaces ({recursos.length}/10)
+                  Enlaces de apoyo ({totalRecursos}/10 recursos totales)
                 </h3>
               </div>
 
-              {recursos.length > 0 ? (
+              {adjuntosStorage.length > 0 ? (
+                <div className="rounded-md border border-light-outline-variant bg-light-surface-container px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                  <p className="font-label text-label-sm text-light-on-surface">
+                    Guías privadas adjuntas ({adjuntosStorage.length}) · Se
+                    conservan automáticamente y puedes gestionarlas desde la
+                    tarjeta de la clase.
+                  </p>
+                  <ul className="flex flex-wrap gap-gutter-xs">
+                    {adjuntosStorage.map((guia) => (
+                      <li
+                        key={guia.path}
+                        className="inline-flex items-center gap-1.5 rounded-sm border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-0.5 font-label text-label-sm text-light-on-surface-variant"
+                      >
+                        <AulaIcon
+                          name="file_text"
+                          className="w-3.5 h-3.5 shrink-0 text-light-primary"
+                        />
+                        <span className="max-w-[180px] truncate">
+                          {guia.nombre}
+                        </span>
+                        <span className="font-mono text-mono-sm">
+                          ({formatearTamanoCorto(guia.tamanoBytes)})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {enlaces.length > 0 ? (
                 <ul className="flex flex-col gap-gutter-xs">
-                  {recursos.map((rec, index) => (
+                  {enlaces.map((rec, index) => (
                     <li
                       key={`${rec.url}-${index}`}
                       className="rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs flex items-center justify-between gap-gutter-sm"
@@ -362,7 +442,7 @@ export function FormularioPlaneacionModal({
                       <button
                         type="button"
                         disabled={guardando}
-                        onClick={() => eliminarRecurso(index)}
+                        onClick={() => eliminarEnlace(index)}
                         aria-label={`Quitar recurso ${rec.titulo}`}
                         className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md text-on-absent-red-bg hover:bg-absent-red-bg"
                       >
@@ -391,7 +471,7 @@ export function FormularioPlaneacionModal({
                       setNuevoTituloRecurso(event.target.value);
                       setErrorRecurso(null);
                     }}
-                    placeholder="Ej: Guía imprimible PDF"
+                    placeholder="Ej: Video interactivo"
                     className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-body text-body-md text-light-on-surface"
                   />
                 </div>
@@ -420,7 +500,7 @@ export function FormularioPlaneacionModal({
 
                 <button
                   type="button"
-                  disabled={guardando}
+                  disabled={guardando || totalRecursos >= 10}
                   onClick={agregarRecurso}
                   className="min-h-12 inline-flex items-center justify-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-label text-label-lg text-light-primary transition-colors duration-state-change hover:bg-light-surface-container disabled:opacity-60"
                 >

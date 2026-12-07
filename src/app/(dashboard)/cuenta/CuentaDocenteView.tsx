@@ -106,7 +106,31 @@ export function CuentaDocenteView({
             <SyncManualButton />
           </div>
 
-          {/* Fila 3: Modo claro AulaClara */}
+          {/* Fila 3: Reportes y auditoría */}
+          <div className="p-gutter-lg md:p-gutter-xl flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div className="flex items-center gap-gutter-md min-w-0">
+              <span className="w-11 h-11 md:w-12 md:h-12 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <AulaIcon name="clipboard_list" className="w-6 h-6" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-headline text-title-md md:text-title-lg text-light-on-surface">
+                  Reportes y auditoría
+                </h3>
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Consulta asistencias, observaciones, planeaciones y descarga CSV o imprime reportes.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/auditoria"
+              className="min-h-12 inline-flex items-center justify-center shrink-0 px-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface font-label text-label-lg transition-colors duration-state-change"
+            >
+              Abrir
+            </Link>
+          </div>
+
+          {/* Fila 4: Modo claro AulaClara */}
           <div className="p-gutter-lg md:p-gutter-xl flex items-center justify-between gap-gutter-md">
             <div className="flex items-center gap-gutter-md min-w-0">
               <span className="w-11 h-11 md:w-12 md:h-12 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center shrink-0">

@@ -1,55 +1,53 @@
-# CHECKLIST — Gates de Validación (Sprint Activo: S3)
+# CHECKLIST — Gates de Validación (Sprint Activo: S4)
 
 > El Orquestador valida los **Checks Automáticos** antes de pasar de agente.
 > Los **Checks Humanos** se entregan al usuario al finalizar el Agente 05 del sprint.
 
-## Pre-flight (Antes de Agente 01 · S3)
-- [x] Rama `develop` verificada, `supabase/schema.sql` vigente para `observaciones` y `planeaciones`
-- [x] `GEMINI_API_KEY` confirmada fuera de alcance en S3 (reservada para S5)
-- [x] `.agent/skills/frontend-aula-ux/SKILL.md` vigente con sistema de diseño AulaClara (modo claro exclusivo)
-- [x] Base S1+S2+S2.5 intacta (`104/104` tests, `next.config.ts` sin `cacheComponents`/`partialPrefetching`)
+## Pre-flight (Antes de Agente 01 · S4)
+- [x] Rama `develop` limpia (`git status --short` vacío) y `next.config.ts` intacto (sin `cacheComponents` ni `partialPrefetching`)
+- [x] `supabase/schema.sql` y `supabase/storage_policies.sql` verificados sin migraciones SQL en S4 (bucket `'guias'` exige `(storage.foldername(name))[1] = auth.uid()::text`)
+- [x] `GEMINI_API_KEY`, `justificacion_ia`, tabla `observaciones` (como destino de adjuntos) y bucket `'evidencias'` confirmados fuera de alcance en S4
+- [x] Línea base S1–S3 confirmada en verde (`13` archivos, `151/151` tests en `npx vitest run`)
 
-## Gate 1 — Tras Agente 01 (Backend · S3)
+## Gate 1 — Tras Agente 01 (Backend · S4)
 **Checks Automáticos:**
-- [x] `src/shared/errors/DomainError.ts` creado y adoptado en `serviceHelpers.ts` y servicios de dominio
-- [x] `src/shared/supabase/offlineQueue.ts` endurecido en modo fail-closed (`auth.getUser()` y `.eq('docente_id', user.id)` incondicionales)
-- [x] `src/features/observador/` completado para bandeja PC (`RevisarObservacionPcSchema`, `listarBandejaDocente`, `actualizarRevisionPc`, `obtenerBandejaObservaciones`, `revisarObservacionEnPc`)
-- [x] `src/features/planeacion/{schemas,repositories,services}/` creados respetando `supabase/schema.sql`, `America/Bogota` y `.eq('docente_id', docenteId)`
-- [x] `npx tsc --noEmit` y `npm run lint` pasan con 0 errores
-- [x] `.agent/reports/01-backend.md` actualizado para S3
+- [x] `src/features/planeacion/` ampliado con retrocompatibilidad 100% (`RecursoPlaneacionSchema`, `RecursoUrlStringSchema`, `RecursoStorageGuiaSchema`), `guiasStorage.ts` y métodos `subirGuiaPlaneacion`, `obtenerUrlFirmadaGuia` (sin `getPublicUrl`), `eliminarGuiaPlaneacion`
+- [x] `src/features/auditoria/` creado (`auditoria.schema.ts`, `auditoria.repository.ts`, `auditoria.service.ts`, `csvExport.ts`) con `.eq('docente_id', docenteId)` en todas las consultas y CSV seguro (BOM `\uFEFF`, RFC 4180, anti CSV/Formula Injection)
+- [x] 0 usos de `getPublicUrl`, `GEMINI_API_KEY`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()` y `toISOString().slice(0, 10)` en `src/`
+- [x] `npx tsc --noEmit` (0 errores en backend S4; 5 errores temporales en UI/Actions S3 de planeación pendientes de Fase 2), `npm run lint` y `npx vitest run` (`151/151` tests previos) en verde
+- [x] `.agent/reports/01-backend.md` actualizado para S4
 
-## Gate 2 — Tras Agente 02 (Frontend · S3)
+## Gate 2 — Tras Agente 02 (Frontend · S4)
 **Checks Automáticos:**
-- [x] Todas las Server Actions usan `toSafeUserMessage` de `@/shared/errors/DomainError`
-- [x] Bandeja de pendientes integrada en escritorio junto a Inicio (`/`) y vista dedicada `/pendientes` para revisar/formalizar observaciones en PC
-- [x] Ruta `/planeacion` creada e integrada como destino real en `Sidebar` y `BottomNav` con filtros, creación, edición y estado de ejecución (`offlineQueue`)
-- [x] Estética AulaClara estricta (0 `dark:*`, 0 `--color-dark-*`, 0 fotos estáticas, 0 datos mock, 0 imports de Supabase en `components/` o `src/shared/ui/`)
-- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan con 0 errores
-- [x] `.agent/reports/02-frontend.md` actualizado para S3
+- [x] Route Handler `src/app/api/planeacion/guias/route.ts` y Server Actions (`planeacion/actions.ts`, `auditoria/actions.ts`) saneados con `DomainError` + `toSafeUserMessage` y `auth.getUser()`
+- [x] Ruta `/auditoria` y componentes (`ResumenMetricasAuditoria.tsx`, `AuditoriaView.tsx`) creados con filtros combinados, descarga CSV, impresión `@media print` en modo claro e integración en `Sidebar` + acceso desde `/cuenta` (manteniendo `BottomNav` con 4 destinos)
+- [x] `/planeacion` integrado con carga (PDF/JPG/PNG/WebP máx. 5 MB), apertura por Signed URL temporal y eliminación de guías preservando adjuntos existentes al editar
+- [x] Estética AulaClara estricta (0 `dark:*`, 0 `--color-dark-*`, 0 imports de Supabase en componentes `'use client'`) y `next.config.ts` sin cambios
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan con `0` errores
+- [x] `.agent/reports/02-frontend.md` actualizado para S4
 
-## Gate 3 — Tras Agente 03 (Security · S3)
+## Gate 3 — Tras Agente 03 (Security · S4)
 **Checks Automáticos:**
-- [x] 0 usos de `GEMINI_API_KEY`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()` y `toISOString().slice(0, 10)` en `src/`
-- [x] `DomainError`/`toSafeUserMessage` y `offlineQueue.ts` fail-closed verificados
-- [x] `.eq('docente_id', docenteId)` verificado en todos los repositorios de `observador` y `planeacion`
-- [x] `supabase/storage_policies.sql` idempotente creado para buckets privados `'guias'` y `'evidencias'`
-- [x] `.agent/reports/03-security.md` actualizado para S3 con **0 hallazgos de severidad ALTA**
+- [x] Auditoría completa de `auditoria`, `guiasStorage.ts`, `planeacion.service.ts`, `api/planeacion/guias/route.ts` y `csvExport.ts` sin fugas ni bypassed RLS/Storage (incluyendo cierre de hallazgos MEDIA y BAJA)
+- [x] 0 usos de `getPublicUrl`, `GEMINI_API_KEY`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()`, `toISOString().slice(0, 10)` y `dark:*`
+- [x] `.agent/reports/03-security.md` actualizado para S4 con **0 hallazgos de severidad ALTA** (`0 ALTA`, `0 MEDIA`, `0 BAJA`)
 
-## Gate 4 — Tras Agente 04 (Testing · S3)
+## Gate 4 — Tras Agente 04 (Testing · S4)
 **Checks Automáticos:**
-- [x] Mocks de S1 en `src/shared/supabase/offlineQueue.test.ts` actualizados para modo fail-closed (`auth.getUser` + `.eq('docente_id', ...)`)
-- [x] Suites nuevas S3 creadas (`DomainError`, `offlineQueue` fail-closed, `observador` bandeja PC y `planeacion`)
-- [x] `npx vitest run` pasa en verde conservando las 104 pruebas previas + nuevas suites S3 (0 fallos)
+- [x] Nuevas suites S4 creadas (`csvExport.test.ts`, `auditoria.service.test.ts`, `guiasStorage.test.ts`)
+- [x] `npx vitest run` pasa en verde conservando las `151` pruebas previas + nuevas suites S4 (`0` fallos, `0` omitidas; `16` archivos, `177` tests)
 - [x] Ningún archivo de producción ni `package.json` modificado por Agente 04
-- [x] `.agent/reports/04-testing.md` actualizado para S3
+- [x] `.agent/reports/04-testing.md` actualizado para S4
 
-## Gate 5 — Tras Agente 05 (QA · S3)
+## Gate 5 — Tras Agente 05 (QA · S4)
 **Checks Automáticos:**
 - [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` y `npm run build` pasan en verde
-- [x] `.agent/reports/05-qa-integration.md` actualizado para S3 con Checks Humanos y propuesta de Conventional Commit
+- [x] `.agent/reports/05-qa-integration.md` actualizado para S4 con Checks Humanos y propuesta de Conventional Commit
 
-**Checks Humanos (Validación del usuario para cerrar S3):**
-- [ ] En escritorio, verificar en `/` la Bandeja de Pendientes junto a Inicio y formalizar una observación en `/pendientes` marcándola como revisada en PC (`revisada_en_pc = true`)
-- [ ] En móvil, entrar a `/pendientes`, revisar/editar una observación rápida y verificar que el contador pendiente se actualiza al instante
-- [ ] Entrar a `/planeacion` desde `Sidebar` / `BottomNav`, crear una planeación con fecha en `America/Bogota`, objetivo y recursos URL, editarla y marcarla como ejecutada (online y offline)
-- [ ] Ejecutar `git diff` y `git commit` manualmente antes de cambiar `Sprint activo` a `S4`
+**Checks Humanos (Validación del usuario para cerrar S4):**
+- [ ] En Supabase Cloud, confirmar que `supabase/storage_policies.sql` está aplicado y el bucket privado `guias` activo
+- [ ] En `/planeacion`, subir un PDF/imagen <= 5 MB, rechazar > 5 MB o MIME no permitido, abrir mediante Signed URL temporal, editar la planeación preservando la guía y eliminarla
+- [ ] En `/auditoria`, filtrar por fechas (`America/Bogota`), grupo, materia, estudiante, búsqueda e inclusión de observaciones anuladas (`motivo_anulacion`)
+- [ ] Descargar CSV en Excel Windows comprobando tildes (`\uFEFF`) y neutralización de fórmulas (`=`, `+`, `-`, `@`), y validar vista de impresión (`window.print()`) en modo claro
+- [ ] Validar acceso móvil a `/auditoria` desde `/cuenta` y navegación en `Sidebar` (escritorio)
+- [ ] Revisar `git diff` y ejecutar `git commit` manualmente antes de iniciar S5

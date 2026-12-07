@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S3` |
+| Sprint activo | `S4` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -34,7 +34,7 @@
 | `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
 | `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S3 |
 | `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3 |
-| `auditoria` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S4–S5 |
+| `auditoria` | ✅ | ✅ | ✅ | ✅ | ✅ | S4 |
 
 ## 5. Decisiones Arquitectónicas
 - `[AGENTE-00]` Vertical Slice en `src/features/` + rutas delgadas en `src/app/`.
@@ -49,6 +49,8 @@
 - `[S2.5-UI]` Migración visual al sistema de diseño AulaClara en modo claro exclusivo (`Red Hat Display`, `Commissioner`, `Source Code Pro`, `@theme` claro, shell 3 destinos `/`, `/gestion`, `/cuenta`, sin `dark:*`, sin datos mock ni fotos estáticas), manteniendo 100% intactos backend, esquemas Zod, repositorios, servicios, `offlineQueue` y las 104 pruebas existentes.
 - `[S3-SEGURIDAD]` `DomainError` + `toSafeUserMessage` en Server Actions y endurecimiento fail-closed en `offlineQueue.ts` (exigiendo `auth.getUser()` y `.eq('docente_id', user.id)` incondicionalmente).
 - `[S3-ALCANCE]` Bandeja de revisión PC en `observador` (`revisada_en_pc`, `detalle_formal`) y CRUD de `planeacion` sin `GEMINI_API_KEY` (reservada para S5).
+- `[S4-ALCANCE]` Nuevo slice `auditoria` con reportes filtrables, métricas consolidadas, CSV seguro (BOM UTF-8, RFC 4180, anti CSV/Formula Injection) e impresión en modo claro; sin migraciones SQL ni `GEMINI_API_KEY`.
+- `[S4-STORAGE]` Adjuntos privados en `planeaciones.recursos_urls` (bucket `'guias'`, MIME PDF/JPG/PNG/WebP, máx. 5 MB, prefijo `${docenteId}/planeaciones/${planeacionId}/...`, Signed URLs temporales sin `getPublicUrl`, subida vía Route Handler `/api/planeacion/guias` para soportar 5 MB sin modificar `next.config.ts`).
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

@@ -8,12 +8,15 @@ import type {
   PlaneacionAcciones,
   PlaneacionItem,
 } from '@/features/planeacion/components/types';
+import type { RecursoStorageGuia } from '@/features/planeacion/schemas/planeacion.schema';
 import { encolarEjecucionPlaneacionOffline } from '@/features/planeacion/services/planeacion.service';
 import {
   actualizarPlaneacionAction,
   cambiarEjecucionPlaneacionAction,
   crearPlaneacionAction,
+  eliminarGuiaPlaneacionAction,
   eliminarPlaneacionAction,
+  obtenerUrlFirmadaGuiaAction,
 } from './actions';
 
 function estaNavegadorOffline(): boolean {
@@ -43,6 +46,19 @@ function esErrorDeRed(error: unknown): boolean {
 
   return false;
 }
+
+type ApiSubirGuiaRespuesta =
+  | {
+      ok: true;
+      data: {
+        planeacionId: string;
+        recurso: RecursoStorageGuia;
+      };
+    }
+  | {
+      ok: false;
+      error?: string;
+    };
 
 type PlaneacionBridgeProps = {
   initialPlaneaciones: PlaneacionItem[];
@@ -135,6 +151,101 @@ export function PlaneacionBridge({
         return {
           ok: false,
           error: 'No fue posible actualizar el estado de la planeación.',
+        };
+      }
+    },
+
+    async subirGuiaPlaneacion(input) {
+      if (estaNavegadorOffline()) {
+        return {
+          ok: false,
+          error:
+            'Necesitas conexión a internet para subir guías adjuntas.',
+        };
+      }
+
+      const formData = new FormData();
+      formData.append('planeacionId', input.planeacionId);
+      formData.append('archivo', input.archivo);
+
+      try {
+        const response = await fetch('/api/planeacion/guias', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const contentType = response.headers.get('content-type') ?? '';
+        if (response.redirected || !contentType.includes('application/json')) {
+          return {
+            ok: false,
+            error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+          };
+        }
+
+        const payload = (await response.json()) as ApiSubirGuiaRespuesta;
+        if (!response.ok || !payload.ok) {
+          return {
+            ok: false,
+            error:
+              !payload.ok && payload.error
+                ? payload.error
+                : 'No fue posible subir la guía adjunta. Intenta de nuevo.',
+          };
+        }
+
+        return {
+          ok: true,
+          data: payload.data,
+          message: 'Guía adjunta subida correctamente.',
+        };
+      } catch (error) {
+        if (esErrorDeRed(error)) {
+          return {
+            ok: false,
+            error:
+              'Sin conexión estable para subir la guía. Verifica tu internet e intenta de nuevo.',
+          };
+        }
+
+        return {
+          ok: false,
+          error: 'No fue posible subir la guía adjunta. Intenta de nuevo.',
+        };
+      }
+    },
+
+    async obtenerUrlFirmadaGuia(input) {
+      if (estaNavegadorOffline()) {
+        return {
+          ok: false,
+          error: 'Necesitas conexión a internet para abrir esta guía privada.',
+        };
+      }
+
+      try {
+        return await obtenerUrlFirmadaGuiaAction(input);
+      } catch {
+        return {
+          ok: false,
+          error: 'No fue posible abrir la guía adjunta. Intenta de nuevo.',
+        };
+      }
+    },
+
+    async eliminarGuiaPlaneacion(input) {
+      if (estaNavegadorOffline()) {
+        return {
+          ok: false,
+          error: 'Necesitas conexión a internet para quitar esta guía.',
+        };
+      }
+
+      try {
+        return await eliminarGuiaPlaneacionAction(input);
+      } catch {
+        return {
+          ok: false,
+          error: 'No fue posible eliminar la guía adjunta. Intenta de nuevo.',
         };
       }
     },

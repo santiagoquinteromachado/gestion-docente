@@ -1,7 +1,10 @@
-export type RecursoPlaneacionItem = {
-  titulo: string;
-  url: string;
-};
+import type {
+  RecursoEnlacePlaneacion,
+  RecursoPlaneacionMixto,
+  RecursoStorageGuia,
+} from '../schemas/planeacion.schema';
+
+export type RecursoEnlaceItem = RecursoEnlacePlaneacion;
 
 export type MateriaPlaneacionItem = {
   id: string;
@@ -30,7 +33,7 @@ export type PlaneacionItem = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico: string | null;
-  recursos_urls: RecursoPlaneacionItem[];
+  recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
   created_at: string;
   carga: PlaneacionCargaInfo | null;
@@ -42,7 +45,7 @@ export type PlaneacionGuardadaData = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico: string | null;
-  recursos_urls: RecursoPlaneacionItem[];
+  recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
   created_at: string;
 };
@@ -52,7 +55,7 @@ export type CrearPlaneacionPayload = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico?: string | null;
-  recursos_urls: RecursoPlaneacionItem[];
+  recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
 };
 
@@ -86,4 +89,32 @@ export type PlaneacionAcciones = {
   eliminarPlaneacion: (input: {
     id: string;
   }) => Promise<AccionPlaneacionResultado<{ id: string }>>;
+  subirGuiaPlaneacion: (input: {
+    planeacionId: string;
+    archivo: File;
+  }) => Promise<
+    AccionPlaneacionResultado<{
+      planeacionId: string;
+      recurso: RecursoStorageGuia;
+    }>
+  >;
+  obtenerUrlFirmadaGuia: (input: {
+    planeacionId: string;
+    path: string;
+  }) => Promise<
+    AccionPlaneacionResultado<{
+      signedUrl: string;
+      path: string;
+      expiresIn: number;
+    }>
+  >;
+  eliminarGuiaPlaneacion: (input: {
+    planeacionId: string;
+    path: string;
+  }) => Promise<
+    AccionPlaneacionResultado<{
+      planeacionId: string;
+      pathEliminado: string;
+    }>
+  >;
 };

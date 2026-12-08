@@ -97,7 +97,8 @@ describe('geminiClient (S5)', () => {
     });
   });
 
-  it('lee el modelo desde GEMINI_MODEL y hace fallback a gemini-2.5-flash si el modelo es inválido', async () => {
+  it('lee el modelo desde GEMINI_MODEL y hace fallback a gemini-flash-lite-latest si el modelo es inválido', async () => {
+    expect(GEMINI_MODEL_DEFAULT).toBe('gemini-flash-lite-latest');
     process.env.GEMINI_API_KEY = API_KEY_PRUEBA;
     process.env.GEMINI_MODEL = 'gemini-2.5-pro';
 

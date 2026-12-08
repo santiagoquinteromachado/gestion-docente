@@ -77,4 +77,9 @@ export type BandejaPcAcciones = {
       motivo_anulacion: string | null;
     }>
   >;
+  sugerirDetalleFormalIa: (input: {
+    id: string;
+    categoria?: CategoriaObservacionUI;
+    borrador_actual?: string;
+  }) => Promise<AccionBandejaResultado<{ sugerencia: string }>>;
 };

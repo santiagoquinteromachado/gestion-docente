@@ -1,38 +1,32 @@
-# REPORT — Agente 01: Backend / Supabase (Sprint S4)
+# REPORT — Agente 01: Backend / Supabase (Sprint S5)
 
 ## Metadatos
-- Estado: ✅ Fase 1 Backend completada (con acople TypeScript esperado en UI/Actions S3 de planeación pendiente de Fase 2 Frontend)
-- Sprint: S4
+- Estado: ✅ Fase 1 Backend S5 completada (`0` errores TypeScript, `0` errores ESLint, `177/177` tests S1–S4 en verde)
+- Sprint: S5
 
 ## Archivos creados / modificados
-| Ruta | Acción | Notas |
+| Ruta | Acción | Exportaciones / Cambios clave |
 |---|---|---|
-| `src/features/planeacion/schemas/planeacion.schema.ts` | modificado | Mantiene `RecursoPlaneacionSchema` intacto (retrocompatibilidad S3). Exporta `BUCKET_GUIAS`, `MAX_TAMANO_GUIA_BYTES`, `MIME_TYPES_GUIA_PERMITIDOS`, `MimeTypeGuiaPermitido`, `RecursoUrlStringSchema`, `RecursoStorageGuiaSchema`, `RecursoPlaneacionEntradaSchema`, `ObtenerUrlFirmadaGuiaSchema`, `EliminarGuiaPlaneacionSchema`, tipos (`RecursoEnlacePlaneacion`, `RecursoStorageGuia`, `RecursoPlaneacionMixto`, etc.), type guards (`esRecursoStorageGuia`, `esRecursoEnlaceObjeto`, `esRecursoUrlString`), actualiza `CrearPlaneacionSchema` / `ActualizarPlaneacionSchema` y `normalizarRecursosUrls(raw: Json): RecursoPlaneacionMixto[]`. |
-| `src/features/planeacion/services/guiasStorage.ts` | creado | Exporta `SIGNED_URL_TTL_SEGUNDOS` (`300`), `EXTENSION_POR_MIME`, `sanitizarNombreArchivoGuia`, `validarArchivoGuia`, `construirRutaGuiaStorage`, `perteneceRutaGuiaADocente` y `validarPropiedadRutaGuia` usando `DomainError` y alineación con `supabase/storage_policies.sql` (`<docente_id>/planeaciones/<planeacion_id>/<sufijo>-<archivo>`). |
-| `src/features/planeacion/services/planeacion.service.ts` | modificado | Endurece `crearPlaneacion` y `actualizarPlaneacion` validando pertenencia de `RecursoStorageGuia`; actualiza `eliminarPlaneacion` para borrar objetos de `guias` en Storage solo cuando `storagePaths.length > 0`; agrega `subirGuiaPlaneacion` (con rollback best-effort en Storage si falla la actualización en BD), `obtenerUrlFirmadaGuia` (`createSignedUrl` con TTL 300s, sin `getPublicUrl`) y `eliminarGuiaPlaneacion`. |
-| `src/features/auditoria/schemas/auditoria.schema.ts` | creado | Exporta `FiltroAuditoriaSchema` (validando rango `fechaInicio <= fechaFin` con `FechaAulaSchema`), `TipoExportacionCsvSchema`, tipos inferidos y `obtenerRangoAuditoriaPorDefecto` (`America/Bogota`). |
-| `src/features/auditoria/repositories/auditoria.repository.ts` | creado | Exporta `createAuditoriaRepository` y tipos de catálogos y filas JOIN (`CatalogosAuditoria`, `AsistenciaAuditoriaRow`, `ObservacionAuditoriaRow`, `PlaneacionAuditoriaRow`) encadenando `.eq('docente_id', docenteId)` en todas las consultas (`listarCatalogosFiltro`, `listarAsistenciasEnRango`, `listarObservacionesEnRango`, `listarPlaneacionesEnRango`). |
-| `src/features/auditoria/services/csvExport.ts` | creado | Exporta `UTF8_BOM`, `neutralizarInyeccionFormulaCsv`, `escaparCeldaCsv`, `generarCsvSeguro`, `generarCsvAsistencias`, `generarCsvObservaciones`, `generarCsvPlaneaciones`, `generarCsvConsolidado` y `construirNombreArchivoCsv`. |
-| `src/features/auditoria/services/auditoria.service.ts` | creado | Exporta `calcularMetricasAuditoria`, `filtrarRegistrosAuditoriaPorTexto` y `createAuditoriaService` (`obtenerCatalogosAuditoria`, `consultarReporteAuditoria` con verificación de propiedad de catálogos, normalización de recursos y métricas consolidadas). |
+| `src/shared/ai/sanitizarPiiEstudiante.ts` | creado | Exporta `MARCADOR_ESTUDIANTE` (`'el estudiante'`), `sanitizarPiiEstudiante(texto, nombreCompleto?, opciones?)` y `contieneNombreEstudiante(texto, nombreCompleto?)`. Redacta correos (`[correo redactado]`), documentos tras `CC`/`TI`/`NUIP`/`RC`/`documento`/`identificación` (`[documento redactado]`), teléfonos de 7+ dígitos (`[teléfono redactado]`) preservando fechas `YYYY-MM-DD`, y sustituye nombre completo, `aliasAdicionales` y tokens significativos (`>= 2` chars sin conectores) de forma insensible a mayúsculas y tildes respetando fronteras Unicode, colapsando repeticiones y preservando saltos de línea. |
+| `src/shared/ai/geminiClient.ts` | creado | Exporta `GEMINI_API_BASE_URL`, `GEMINI_MODEL_DEFAULT` (`'gemini-2.5-flash'`), `GEMINI_TIMEOUT_MS` (`15_000`), `GeminiGenerateContentResponseSchema`, `GenerarTextoGeminiInput`, `GenerarTextoGeminiDeps` y `generarTextoGemini(input, deps?)`. Ejecución exclusiva en servidor (`typeof window !== 'undefined'` -> `DomainError(..., 'FORBIDDEN')`), `fetch` nativo con header `x-goog-api-key`, `AbortSignal.timeout(timeoutMs)`, validación de modelo `/^[a-z0-9._-]{3,64}$/i`, validación Zod de respuesta y mapeo de errores sin exponer `GEMINI_API_KEY`. |
+| `src/features/planeacion/schemas/planeacion.schema.ts` | modificado | Actualiza `MAX_TAMANO_GUIA_BYTES` a `4 * 1024 * 1024` (4 MB) y mensaje en `RecursoStorageGuiaSchema`. Añade `justificacion_ia` (`.string().trim().max(2500).nullish()`, sin `.default`) a `CrearPlaneacionSchema` y por extensión a `ActualizarPlaneacionSchema`. Agrega `GenerarJustificacionIaSchema` y `GenerarJustificacionIaInput`. |
+| `src/features/planeacion/services/guiasStorage.ts` | modificado | Actualiza mensaje de límite máximo en `validarArchivoGuia` de `'5 MB'` a `'4 MB'`. |
+| `src/features/planeacion/services/planeacion.service.ts` | modificado | Actualiza mensaje de límite real en `subirGuiaPlaneacion` a `'4 MB'`. En `crearPlaneacion` y `actualizarPlaneacion` normaliza y persiste `justificacion_ia` condicionalmente solo cuando `!== undefined`. Agrega `generarJustificacionIa(input, aiDeps?)` usando `cargaRepo.findByIdWithGrupo(datos.asignacion_id, docenteId)` y `generarTextoGemini` sin persistir en BD. |
+| `src/features/observador/schemas/observacion.schema.ts` | modificado | Agrega `SugerirDetalleFormalIaSchema` (`id`, `categoria?`, `borrador_actual?`) y exporta `SugerirDetalleFormalIaInput`. |
+| `src/features/observador/repositories/observador.repository.ts` | modificado | Agrega `findByIdConContexto(id, docenteId): Promise<ObservacionBandejaRow \| null>` con `.eq('id', id).eq('docente_id', docenteId).maybeSingle()`. |
+| `src/features/observador/services/observador.service.ts` | modificado | Agrega `sugerirDetalleFormalConIa(input, aiDeps?)` con `requireDocenteId`, validación de existencia y rechazo `DOMAIN_RULE` si `anulada === true`, saneamiento estricto con `sanitizarPiiEstudiante` de `nota_rapida` y `borrador_actual`, envío a Gemini sin `nombre_completo`, `numero_lista` ni `estudiante_id`, y retorno `{ sugerencia }` sin modificar la BD (Human-in-the-Loop). |
 
-## Comandos ejecutados
-| Comando | Resultado | Evidencia |
+## Verificaciones ejecutadas
+| Comando | Resultado | Evidencia observada |
 |---|---|---|
-| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'getPublicUrl\|GEMINI_API_KEY\|SERVICE_ROLE_KEY\|sb_secret_\|getSession\(\)\|toISOString\(\)\.slice\(0,\s*10\)'` | ✅ | Exit code `0`, `0` coincidencias. |
-| `Get-ChildItem -Path src/features/planeacion/schemas,src/features/planeacion/services,src/features/auditoria -Recurse -File -Include *.ts \| Select-String -Pattern '\bany\b'` | ✅ | Exit code `0`, `0` coincidencias. |
-| `npx tsc --noEmit` | ⚠️ | Exit code `1`. `0` errores en archivos Backend S4; 5 errores TS esperados en archivos S3 de UI/Actions fuera de territorio (`src/app/(dashboard)/planeacion/actions.ts` líneas 68 y 120, `src/app/(dashboard)/planeacion/page.tsx` línea 52, y `src/features/planeacion/components/FormularioPlaneacionModal.tsx` líneas 167 y 171) porque aún tipan `recursos_urls` como `RecursoPlaneacionItem[]` (`{ titulo, url }[]`) en lugar de `RecursoPlaneacionMixto[]` hasta que Fase 2 (Frontend) los actualice. |
+| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'NEXT_PUBLIC_GEMINI\|SERVICE_ROLE_KEY\|sb_secret_\|getPublicUrl\|getSession\(\)\|toISOString\(\)\.slice\(0,\s*10\)\|:\s*any\b\|\bas\s+any\b'` | ✅ | Exit code `0`. `0` usos reales; únicas 3 coincidencias son del mock `getPublicUrlMock` en `src/features/planeacion/services/guiasStorage.test.ts` (líneas 519, 543, 560). |
+| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'GEMINI_API_KEY'` | ✅ | Exit code `0`. Única coincidencia: `src/shared/ai/geminiClient.ts:68`. |
+| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores ni advertencias. |
 | `npm run lint` | ✅ | `> gestion-docente@0.1.0 lint` / `> eslint`, exit code `0`. |
-| `npx vitest run` | ✅ | Exit code `0`. `13 passed (13)` archivos, `151 passed (151)` tests S1–S3 sin editar ningún test. |
+| `npx vitest run` | ✅ | Exit code `0`. `Test Files  16 passed (16)`, `Tests  177 passed (177)`, duración `43.77s`. |
 
-## Checks del Gate
-- [x] `planeacion.schema.ts` conserva `RecursoPlaneacionSchema` intacto y soporta los 3 formatos en `RecursoPlaneacionEntradaSchema` y `normalizarRecursosUrls`.
-- [x] Bucket privado `guias` en `guiasStorage.ts` y `planeacion.service.ts` usa exclusivamente rutas `<docente_id>/planeaciones/<planeacion_id>/...` y `createSignedUrl(..., 300)` (sin `getPublicUrl`).
-- [x] `eliminarPlaneacion` no invoca `supabase.storage` cuando no hay recursos `storage`.
-- [x] Nuevo slice `src/features/auditoria/` implementado (`schemas`, `repositories`, `services`, `csvExport.ts`) con `.eq('docente_id', docenteId)` y `requireDocenteId` en todas las operaciones.
-- [x] Sin `any`, sin `getPublicUrl`, sin `GEMINI_API_KEY`, sin `SERVICE_ROLE_KEY`, sin `sb_secret_`, sin `getSession()`, sin `toISOString().slice(0, 10)`, sin tocar archivos prohibidos ni ejecutar comandos de `git`.
-
-## Blockers / Hallazgos
-- Acoplamiento temporal esperado en `npx tsc --noEmit`: `src/app/(dashboard)/planeacion/actions.ts`, `src/app/(dashboard)/planeacion/page.tsx` y `src/features/planeacion/components/FormularioPlaneacionModal.tsx` (territorio Frontend S3) consumen `normalizarRecursosUrls` y `CrearPlaneacionSchema` / `ActualizarPlaneacionSchema` esperando `RecursoPlaneacionItem[]` (`{ titulo, url }[]`). Al pasar `normalizarRecursosUrls` y `CrearPlaneacionSchema.recursos_urls` a `RecursoPlaneacionMixto[]`, esos 3 archivos arrojan 5 errores TS2322/TS2345 hasta que el Agente 02 (Frontend) los actualice en Fase 2.
-
-## Próximo paso
-- Lanzar Fase 2 (Frontend) para actualizar UI/Actions de `planeacion` (`RecursoPlaneacionMixto[]` + guías privadas en Storage) y construir la vista de `auditoria` con exportación CSV segura.
+## Checks de Seguridad y Privacidad
+- [x] `geminiClient.ts` bloquea ejecución en navegador (`typeof window !== 'undefined'`), usa `x-goog-api-key`, `AbortSignal.timeout(15000)`, nunca usa `NEXT_PUBLIC_` ni expone `GEMINI_API_KEY`.
+- [x] `observador.service.ts` sanea `nota_rapida` y `borrador_actual` con `sanitizarPiiEstudiante` antes de invocar a Gemini, excluye `nombre_completo`, `numero_lista` y `estudiante_id` del prompt, y no persiste ni marca `revisada_en_pc = true`.
+- [x] Todas las consultas/operaciones usan `requireDocenteId(supabase)` (`auth.getUser()`) y `.eq('docente_id', docenteId)`.
+- [x] Sin modificaciones en UI, `src/app/`, `supabase/`, `next.config.ts`, `package.json`, `.env*`, ni archivos `*.test.ts`.

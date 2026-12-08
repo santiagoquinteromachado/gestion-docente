@@ -8,6 +8,7 @@ import type {
 import {
   AnularObservacionSchema,
   RevisarObservacionPcSchema,
+  SugerirDetalleFormalIaSchema,
 } from '@/features/observador/schemas/observacion.schema';
 import { createObservadorService } from '@/features/observador/services/observador.service';
 import { toSafeUserMessage } from '@/shared/errors/DomainError';
@@ -132,6 +133,47 @@ export async function anularObservacionBandejaAction(input: unknown): Promise<
       error: toSafeUserMessage(
         error,
         'No fue posible anular la observación.',
+      ),
+    };
+  }
+}
+
+export async function sugerirDetalleFormalIaAction(
+  input: unknown,
+): Promise<AccionBandejaResultado<{ sugerencia: string }>> {
+  const parsed = SugerirDetalleFormalIaSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'Revisa los datos de la observación antes de solicitar la sugerencia.',
+    };
+  }
+
+  const supabase = await getClienteAutenticado();
+  if (!supabase) {
+    return {
+      ok: false,
+      error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+    };
+  }
+
+  try {
+    const data = await createObservadorService(
+      supabase,
+    ).sugerirDetalleFormalConIa(parsed.data);
+
+    return {
+      ok: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeUserMessage(
+        error,
+        'No fue posible mejorar la redacción en este momento.',
       ),
     };
   }

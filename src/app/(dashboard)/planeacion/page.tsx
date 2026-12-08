@@ -55,6 +55,7 @@ async function PlaneacionContenido() {
     fecha_clase: item.fecha_clase,
     tema: item.tema,
     objetivo_pedagogico: item.objetivo_pedagogico,
+    justificacion_ia: item.justificacion_ia ?? null,
     recursos_urls: normalizarRecursosUrls(item.recursos_urls),
     ejecutada: item.ejecutada,
     created_at: item.created_at,

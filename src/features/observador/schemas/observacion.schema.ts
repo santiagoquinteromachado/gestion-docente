@@ -50,6 +50,16 @@ export const FiltroBandejaObservacionesSchema = z.object({
     .default(true),
 });
 
+export const SugerirDetalleFormalIaSchema = z.object({
+  id: z.uuid('El identificador de la observación no es válido.'),
+  categoria: CategoriaObservacionSchema.optional(),
+  borrador_actual: z
+    .string({ error: 'El borrador actual debe ser texto.' })
+    .trim()
+    .max(2000, 'El detalle formal no puede superar los 2000 caracteres.')
+    .optional(),
+});
+
 export type CategoriaObservacionInput = z.infer<
   typeof CategoriaObservacionSchema
 >;
@@ -63,4 +73,7 @@ export type RevisarObservacionPcFormInput = z.input<
 >;
 export type FiltroBandejaObservacionesInput = z.infer<
   typeof FiltroBandejaObservacionesSchema
+>;
+export type SugerirDetalleFormalIaInput = z.infer<
+  typeof SugerirDetalleFormalIaSchema
 >;

@@ -57,6 +57,23 @@ export function createObservadorRepository(supabase: SupabaseClient<Database>) {
       return data;
     },
 
+    async findByIdConContexto(
+      id: string,
+      docenteId: string,
+    ): Promise<ObservacionBandejaRow | null> {
+      const { data, error } = await supabase
+        .from('observaciones')
+        .select(
+          '*, estudiante:estudiantes(id, numero_lista, nombre_completo), carga:carga_academica(id, materia, color_hex, activa, grupo:grupos(id, nombre, anio_lectivo))',
+        )
+        .eq('id', id)
+        .eq('docente_id', docenteId)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data;
+    },
+
     async crearRapida(payload: ObservacionInsert): Promise<ObservacionRow> {
       const { data, error } = await supabase
         .from('observaciones')

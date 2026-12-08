@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createCargaRepository } from '@/features/carga-academica/repositories/carga.repository';
+import { generarTextoGemini } from '@/shared/ai/geminiClient';
 import { DomainError } from '@/shared/errors/DomainError';
 import {
   offlineQueue,
@@ -20,6 +21,7 @@ import {
   CrearPlaneacionSchema,
   EliminarGuiaPlaneacionSchema,
   EliminarPlaneacionSchema,
+  GenerarJustificacionIaSchema,
   MAX_TAMANO_GUIA_BYTES,
   ObtenerUrlFirmadaGuiaSchema,
   esRecursoStorageGuia,
@@ -229,12 +231,20 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
           ? datos.objetivo_pedagogico
           : null;
 
+      const justificacion =
+        datos.justificacion_ia && datos.justificacion_ia.length > 0
+          ? datos.justificacion_ia
+          : null;
+
       return planeacionRepo.create({
         docente_id: docenteId,
         asignacion_id: datos.asignacion_id,
         fecha_clase: datos.fecha_clase,
         tema: datos.tema,
         objetivo_pedagogico: objetivo,
+        ...(datos.justificacion_ia !== undefined
+          ? { justificacion_ia: justificacion }
+          : {}),
         recursos_urls: datos.recursos_urls as unknown as Json,
         ejecutada: datos.ejecutada,
       });
@@ -273,11 +283,19 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
           ? datos.objetivo_pedagogico
           : null;
 
+      const justificacion =
+        datos.justificacion_ia && datos.justificacion_ia.length > 0
+          ? datos.justificacion_ia
+          : null;
+
       return planeacionRepo.update(datos.id, docenteId, {
         asignacion_id: datos.asignacion_id,
         fecha_clase: datos.fecha_clase,
         tema: datos.tema,
         objetivo_pedagogico: objetivo,
+        ...(datos.justificacion_ia !== undefined
+          ? { justificacion_ia: justificacion }
+          : {}),
         recursos_urls: datos.recursos_urls as unknown as Json,
         ejecutada: datos.ejecutada,
       });
@@ -345,7 +363,7 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
         payloadBytes.byteLength !== archivoValidado.tamanoBytes
       ) {
         throw new DomainError(
-          'El tamaño real del archivo no coincide o supera el límite de 5 MB.',
+          'El tamaño real del archivo no coincide o supera el límite de 4 MB.',
           'VALIDATION_ERROR',
         );
       }
@@ -512,6 +530,59 @@ export function createPlaneacionService(supabase: SupabaseClient<Database>) {
       return {
         planeacion: planeacionActualizada,
         pathEliminado: datos.path,
+      };
+    },
+
+    async generarJustificacionIa(
+      input: unknown,
+      aiDeps?: { generarTexto?: typeof generarTextoGemini },
+    ): Promise<{ justificacion: string }> {
+      const datos = parseOrThrow(GenerarJustificacionIaSchema, input);
+      const docenteId = await requireDocenteId(supabase);
+
+      const carga = await cargaRepo.findByIdWithGrupo(
+        datos.asignacion_id,
+        docenteId,
+      );
+      if (!carga) {
+        throw new DomainError(
+          'La asignación académica no existe o no pertenece al docente.',
+          'NOT_FOUND',
+        );
+      }
+
+      const grado = carga.grupo?.nombre ?? 'Primaria';
+      const materia = carga.materia;
+      const objetivo =
+        datos.objetivo_pedagogico && datos.objetivo_pedagogico.length > 0
+          ? datos.objetivo_pedagogico
+          : 'Por definir según la secuencia didáctica';
+
+      const systemInstruction = [
+        'Eres un asesor pedagógico especializado en educación básica primaria en Colombia.',
+        'Redacta una justificación pedagógica breve, clara y accionable en español para una planeación de clase.',
+        'Usa un tono profesional docente, en 1 o 2 párrafos concretos.',
+        'No inventes cifras estadísticas, enlaces ni nombres de estudiantes.',
+      ].join(' ');
+
+      const userPrompt = [
+        `Grado: ${grado}`,
+        `Área / Materia: ${materia}`,
+        `Tema de la clase: ${datos.tema}`,
+        `Objetivo pedagógico: ${objetivo}`,
+        'Redacta únicamente la justificación pedagógica pertinente para este grado y tema.',
+      ].join('\n');
+
+      const generarTexto = aiDeps?.generarTexto ?? generarTextoGemini;
+      const texto = await generarTexto({
+        systemInstruction,
+        userPrompt,
+        temperature: 0.4,
+        maxOutputTokens: 550,
+      });
+
+      return {
+        justificacion: texto.slice(0, 2500).trim(),
       };
     },
   };

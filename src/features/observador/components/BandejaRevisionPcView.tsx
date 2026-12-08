@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { AulaIcon } from '@/shared/ui/AulaIcons';
 import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
+import { useEstadoConexion } from '@/shared/ui/useEstadoConexion';
 import {
   esFechaAulaValida,
   formatearFechaAulaLegible,
@@ -109,6 +110,11 @@ function TarjetaRevisionPc({
   >(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedbackOk, setFeedbackOk] = useState<string | null>(null);
+  const [generandoIa, setGenerandoIa] = useState(false);
+  const [errorIa, setErrorIa] = useState<string | null>(null);
+  const [avisoIa, setAvisoIa] = useState<string | null>(null);
+
+  const enLinea = useEstadoConexion();
 
   const [anulando, setAnulando] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
@@ -164,6 +170,44 @@ function TarjetaRevisionPc({
     setTocado(true);
     setErrorMsg(null);
     setFeedbackOk(null);
+    setErrorIa(null);
+    setAvisoIa(null);
+  }
+
+  async function solicitarSugerenciaIa() {
+    if (!enLinea || guardandoModo !== null || procesandoAnulacion || generandoIa) {
+      return;
+    }
+
+    setErrorIa(null);
+    setAvisoIa(null);
+    setErrorMsg(null);
+    setFeedbackOk(null);
+    setGenerandoIa(true);
+
+    try {
+      const resultado = await acciones.sugerirDetalleFormalIa({
+        id: observacion.id,
+        categoria,
+        borrador_actual:
+          detalleFormal.trim().length > 0 ? detalleFormal : undefined,
+      });
+
+      if (!resultado.ok) {
+        setErrorIa(resultado.error);
+        return;
+      }
+
+      setDetalleFormal(resultado.data.sugerencia);
+      setTocado(true);
+      setAvisoIa(
+        'Borrador sugerido por IA. Revisa, ajusta si es necesario y confirma manualmente antes de guardar.',
+      );
+    } catch {
+      setErrorIa('No fue posible mejorar la redacción en este momento.');
+    } finally {
+      setGenerandoIa(false);
+    }
   }
 
   async function guardarRevision(revisadaEnPc: boolean) {
@@ -231,7 +275,7 @@ function TarjetaRevisionPc({
     }
   }
 
-  const ocupado = guardandoModo !== null || procesandoAnulacion;
+  const ocupado = guardandoModo !== null || procesandoAnulacion || generandoIa;
 
   return (
     <article
@@ -345,16 +389,32 @@ function TarjetaRevisionPc({
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <label
-              htmlFor={`detalle-formal-${observacion.id}`}
-              className="font-label text-label-lg text-light-on-surface"
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <label
+                htmlFor={`detalle-formal-${observacion.id}`}
+                className="font-label text-label-lg text-light-on-surface"
+              >
+                Detalle formal (observador)
+              </label>
+              <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                {detalleFormal.trim().length}/2000
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={!enLinea || ocupado || generandoIa}
+              onClick={() => void solicitarSugerenciaIa()}
+              className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-label text-label-sm text-light-primary transition-colors duration-state-change hover:bg-light-surface-container disabled:opacity-60"
             >
-              Detalle formal (observador)
-            </label>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              {detalleFormal.trim().length}/2000
-            </span>
+              <AulaIcon name="sparkles" className="w-4 h-4 shrink-0" />
+              <span>
+                {generandoIa
+                  ? 'Mejorando con IA...'
+                  : 'Mejorar redacción con IA'}
+              </span>
+            </button>
           </div>
 
           <textarea
@@ -370,10 +430,35 @@ function TarjetaRevisionPc({
               }
               setErrorMsg(null);
               setFeedbackOk(null);
+              setErrorIa(null);
             }}
             placeholder="Redacta el registro pedagógico formal, acuerdos con el estudiante o seguimiento..."
             className="w-full min-h-[120px] rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 disabled:opacity-60"
           />
+
+          {!enLinea ? (
+            <p className="font-label text-label-sm text-on-pending-amber-bg">
+              Sin conexión a internet. Conéctate para mejorar la redacción con IA.
+            </p>
+          ) : null}
+
+          {avisoIa ? (
+            <p
+              role="status"
+              className="rounded-md border border-brand-blue/25 bg-light-primary-container/50 px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-primary-container"
+            >
+              {avisoIa}
+            </p>
+          ) : null}
+
+          {errorIa ? (
+            <p
+              role="alert"
+              className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-md py-gutter-xs font-label text-label-sm text-on-absent-red-bg"
+            >
+              {errorIa}
+            </p>
+          ) : null}
 
           {tocado && errorDetalle ? (
             <p

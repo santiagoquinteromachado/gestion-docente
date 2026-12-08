@@ -11,6 +11,7 @@ import {
   CrearPlaneacionSchema,
   EliminarGuiaPlaneacionSchema,
   EliminarPlaneacionSchema,
+  GenerarJustificacionIaSchema,
   ObtenerUrlFirmadaGuiaSchema,
   normalizarRecursosUrls,
 } from '@/features/planeacion/schemas/planeacion.schema';
@@ -68,6 +69,7 @@ export async function crearPlaneacionAction(
         fecha_clase: creada.fecha_clase,
         tema: creada.tema,
         objetivo_pedagogico: creada.objetivo_pedagogico,
+        justificacion_ia: creada.justificacion_ia ?? null,
         recursos_urls: normalizarRecursosUrls(creada.recursos_urls),
         ejecutada: creada.ejecutada,
         created_at: creada.created_at,
@@ -121,6 +123,7 @@ export async function actualizarPlaneacionAction(
         fecha_clase: actualizada.fecha_clase,
         tema: actualizada.tema,
         objetivo_pedagogico: actualizada.objetivo_pedagogico,
+        justificacion_ia: actualizada.justificacion_ia ?? null,
         recursos_urls: normalizarRecursosUrls(actualizada.recursos_urls),
         ejecutada: actualizada.ejecutada,
         created_at: actualizada.created_at,
@@ -320,6 +323,47 @@ export async function eliminarGuiaPlaneacionAction(
       error: toSafeUserMessage(
         error,
         'No fue posible eliminar la guía adjunta. Intenta de nuevo.',
+      ),
+    };
+  }
+}
+
+export async function generarJustificacionIaAction(
+  input: unknown,
+): Promise<AccionPlaneacionResultado<{ justificacion: string }>> {
+  const parsed = GenerarJustificacionIaSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'Revisa los datos de la clase antes de generar la justificación.',
+    };
+  }
+
+  const supabase = await getClienteAutenticado();
+  if (!supabase) {
+    return {
+      ok: false,
+      error: 'Tu sesión expiró. Inicia sesión nuevamente.',
+    };
+  }
+
+  try {
+    const data = await createPlaneacionService(
+      supabase,
+    ).generarJustificacionIa(parsed.data);
+
+    return {
+      ok: true,
+      data,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeUserMessage(
+        error,
+        'No fue posible generar la justificación pedagógica en este momento.',
       ),
     };
   }

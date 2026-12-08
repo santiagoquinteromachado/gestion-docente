@@ -616,6 +616,7 @@ export function PlaneacionView({
         onCerrar={() => setModalAbierto(false)}
         onCrear={handleCrear}
         onActualizar={handleActualizar}
+        onGenerarJustificacionIa={acciones.generarJustificacionIa}
       />
     </main>
   );

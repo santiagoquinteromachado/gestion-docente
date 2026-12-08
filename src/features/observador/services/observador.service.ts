@@ -2,6 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createCargaRepository } from '@/features/carga-academica/repositories/carga.repository';
 import { createEstudiantesRepository } from '@/features/carga-academica/repositories/estudiantes.repository';
+import { generarTextoGemini } from '@/shared/ai/geminiClient';
+import {
+  MARCADOR_ESTUDIANTE,
+  sanitizarPiiEstudiante,
+} from '@/shared/ai/sanitizarPiiEstudiante';
 import {
   offlineQueue,
   type OfflineQueue,
@@ -27,6 +32,7 @@ import {
   FiltroBandejaObservacionesSchema,
   ObservacionSchema,
   RevisarObservacionPcSchema,
+  SugerirDetalleFormalIaSchema,
 } from '../schemas/observacion.schema';
 
 const AsignacionIdSchema = z.uuid(
@@ -290,6 +296,85 @@ export function createObservadorService(supabase: SupabaseClient<Database>) {
           ? { categoria: datos.categoria }
           : {}),
       });
+    },
+
+    async sugerirDetalleFormalConIa(
+      input: unknown,
+      aiDeps?: { generarTexto?: typeof generarTextoGemini },
+    ): Promise<{ sugerencia: string }> {
+      const datos = parseOrThrow(SugerirDetalleFormalIaSchema, input);
+      const docenteId = await requireDocenteId(supabase);
+
+      const observacion = await observadorRepo.findByIdConContexto(
+        datos.id,
+        docenteId,
+      );
+      if (!observacion) {
+        throw new DomainError(
+          'La observación no existe o no pertenece al docente.',
+          'NOT_FOUND',
+        );
+      }
+
+      if (observacion.anulada) {
+        throw new DomainError(
+          'No se puede generar redacción para una observación anulada.',
+          'DOMAIN_RULE',
+        );
+      }
+
+      const nombreEstudiante = observacion.estudiante?.nombre_completo;
+      const notaSaneadaRaw = sanitizarPiiEstudiante(
+        observacion.nota_rapida,
+        nombreEstudiante,
+      );
+      const notaSaneada =
+        notaSaneadaRaw.length >= 3
+          ? notaSaneadaRaw
+          : `Registro realizado sobre ${MARCADOR_ESTUDIANTE}.`;
+
+      const borradorSaneado = datos.borrador_actual
+        ? sanitizarPiiEstudiante(datos.borrador_actual, nombreEstudiante)
+        : '';
+
+      const categoriaEfectiva = datos.categoria ?? observacion.categoria;
+      const materia = observacion.carga?.materia ?? 'Área académica';
+      const grado = observacion.carga?.grupo?.nombre ?? 'Primaria';
+      const fecha = observacion.fecha;
+
+      const systemInstruction = [
+        'Eres un asistente de redacción pedagógica para docentes de educación primaria en Colombia.',
+        'Transforma una nota rápida de aula en un registro formal, objetivo, respetuoso y constructivo para el observador institucional del estudiante.',
+        `Redacta en tercera persona refiriéndote exclusivamente como "${MARCADOR_ESTUDIANTE}", sin usar nombres propios, números de lista ni datos personales.`,
+        'No inventes hechos, diagnósticos clínicos ni sanciones que no aparezcan en la nota.',
+        'Entrega únicamente el texto formal sugerido en 1 o 2 párrafos claros para revisión humana del docente.',
+      ].join(' ');
+
+      const userPromptLineas = [
+        `Categoría: ${categoriaEfectiva}`,
+        `Área / Materia: ${materia}`,
+        `Grado: ${grado}`,
+        `Fecha: ${fecha}`,
+        `Nota rápida de aula (anonimizada): ${notaSaneada}`,
+      ];
+
+      if (borradorSaneado.length > 0) {
+        userPromptLineas.push(
+          `Borrador actual del docente (anonimizado): ${borradorSaneado}`,
+        );
+      }
+
+      const generarTexto = aiDeps?.generarTexto ?? generarTextoGemini;
+      const texto = await generarTexto({
+        systemInstruction,
+        userPrompt: userPromptLineas.join('\n'),
+        temperature: 0.3,
+        maxOutputTokens: 450,
+      });
+
+      return {
+        sugerencia: texto.slice(0, 2000).trim(),
+      };
     },
   };
 }

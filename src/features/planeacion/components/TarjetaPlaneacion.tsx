@@ -184,7 +184,7 @@ export function TarjetaPlaneacion({
     }
 
     if (archivo.size > MAX_TAMANO_GUIA_BYTES) {
-      setErrorGuiaLocal('El archivo supera el tamaño máximo permitido de 5 MB.');
+      setErrorGuiaLocal('El archivo supera el tamaño máximo permitido de 4 MB.');
       return;
     }
 
@@ -260,6 +260,21 @@ export function TarjetaPlaneacion({
               {planeacion.objetivo_pedagogico}
             </p>
           ) : null}
+          {planeacion.justificacion_ia &&
+          planeacion.justificacion_ia.trim().length > 0 ? (
+            <div className="mt-gutter-xs rounded-lg border border-light-outline-variant bg-light-surface p-gutter-sm flex flex-col gap-1">
+              <span className="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant">
+                <AulaIcon
+                  name="sparkles"
+                  className="w-3.5 h-3.5 shrink-0 text-light-primary"
+                />
+                <span>Justificación pedagógica</span>
+              </span>
+              <p className="whitespace-pre-wrap font-body text-body-md text-light-on-surface text-pretty">
+                {planeacion.justificacion_ia}
+              </p>
+            </div>
+          ) : null}
         </div>
 
         {/* Recursos (enlaces + guías privadas Storage) */}
@@ -281,6 +296,7 @@ export function TarjetaPlaneacion({
               <button
                 type="button"
                 disabled={ocupado || cupoLleno}
+                title="PDF, JPG, PNG o WEBP · Máximo 4 MB"
                 onClick={() => {
                   setErrorGuiaLocal(null);
                   fileInputRef.current?.click();

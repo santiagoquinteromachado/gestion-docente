@@ -11,6 +11,7 @@ import { createClient } from '@/shared/supabase/server';
 import {
   anularObservacionBandejaAction,
   revisarObservacionPcAction,
+  sugerirDetalleFormalIaAction,
 } from './actions';
 
 function PendientesCargando() {
@@ -106,6 +107,7 @@ async function PendientesContenido({
       acciones={{
         revisarObservacionPc: revisarObservacionPcAction,
         anularObservacion: anularObservacionBandejaAction,
+        sugerirDetalleFormalIa: sugerirDetalleFormalIaAction,
       }}
     />
   );

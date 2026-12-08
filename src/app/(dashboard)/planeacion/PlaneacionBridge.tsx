@@ -16,6 +16,7 @@ import {
   crearPlaneacionAction,
   eliminarGuiaPlaneacionAction,
   eliminarPlaneacionAction,
+  generarJustificacionIaAction,
   obtenerUrlFirmadaGuiaAction,
 } from './actions';
 
@@ -249,6 +250,8 @@ export function PlaneacionBridge({
         };
       }
     },
+
+    generarJustificacionIa: generarJustificacionIaAction,
   };
 
   return (

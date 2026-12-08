@@ -110,7 +110,7 @@ export function validarArchivoGuia(archivo: {
 
   if (archivo.tamanoBytes > MAX_TAMANO_GUIA_BYTES) {
     throw new DomainError(
-      'El archivo supera el tamaño máximo permitido de 5 MB.',
+      'El archivo supera el tamaño máximo permitido de 4 MB.',
       'VALIDATION_ERROR',
     );
   }

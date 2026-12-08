@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S4` |
+| Sprint activo | `S5` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -32,8 +32,8 @@
 | `auth` | ✅ | — | — | ✅ | ✅ | S1 |
 | `carga-academica` | ✅ | ✅ | ✅ | ✅ | ✅ | S1 |
 | `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
-| `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S3 |
-| `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3 |
+| `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S5 |
+| `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3–S5 |
 | `auditoria` | ✅ | ✅ | ✅ | ✅ | ✅ | S4 |
 
 ## 5. Decisiones Arquitectónicas
@@ -51,6 +51,8 @@
 - `[S3-ALCANCE]` Bandeja de revisión PC en `observador` (`revisada_en_pc`, `detalle_formal`) y CRUD de `planeacion` sin `GEMINI_API_KEY` (reservada para S5).
 - `[S4-ALCANCE]` Nuevo slice `auditoria` con reportes filtrables, métricas consolidadas, CSV seguro (BOM UTF-8, RFC 4180, anti CSV/Formula Injection) e impresión en modo claro; sin migraciones SQL ni `GEMINI_API_KEY`.
 - `[S4-STORAGE]` Adjuntos privados en `planeaciones.recursos_urls` (bucket `'guias'`, MIME PDF/JPG/PNG/WebP, máx. 5 MB, prefijo `${docenteId}/planeaciones/${planeacionId}/...`, Signed URLs temporales sin `getPublicUrl`, subida vía Route Handler `/api/planeacion/guias` para soportar 5 MB sin modificar `next.config.ts`).
+- `[S5-IA]` Cliente REST nativo `src/shared/ai/geminiClient.ts` (`fetch` + `x-goog-api-key` + `AbortSignal.timeout(15000)` + Zod + `DomainError`, sin nuevas dependencias npm), `sanitizarPiiEstudiante.ts` para protección de menores y flujo Human-in-the-Loop estricto en `/planeacion` (`justificacion_ia`) y `/pendientes` (`detalle_formal`).
+- `[S5-VERCEL]` Ajuste del límite máximo de guías privadas de `5 MB` a `4 MB` (`4 * 1024 * 1024`) para prevenir `413 Content Too Large` en Vercel Serverless (techo 4.5 MB).
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

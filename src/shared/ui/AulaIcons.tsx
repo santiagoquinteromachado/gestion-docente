@@ -33,7 +33,8 @@ export type AulaIconName =
   | 'download'
   | 'printer'
   | 'upload'
-  | 'file_text';
+  | 'file_text'
+  | 'sparkles';
 
 type AulaIconProps = SVGProps<SVGSVGElement> & {
   name: AulaIconName;
@@ -381,6 +382,15 @@ export function AulaIcon({
           <path d="M14 3v5h5" />
           <path d="M9 13h6" />
           <path d="M9 17h4" />
+        </svg>
+      );
+
+    case 'sparkles':
+      return (
+        <svg {...commonProps}>
+          <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z" />
+          <path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z" />
+          <path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6L5 16Z" />
         </svg>
       );
   }

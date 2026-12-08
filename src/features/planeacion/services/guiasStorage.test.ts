@@ -135,7 +135,8 @@ describe('guiasStorage y flujos S4 de planeacion.service', () => {
         }).success,
       ).toBe(false);
 
-      // Rechaza tamaños <= 0 o > 5 MB
+      // Rechaza tamaños <= 0 o > 4 MB
+      expect(MAX_TAMANO_GUIA_BYTES).toBe(4 * 1024 * 1024);
       expect(
         RecursoStorageGuiaSchema.safeParse({
           ...recursoStorage,
@@ -176,7 +177,7 @@ describe('guiasStorage y flujos S4 de planeacion.service', () => {
   });
 
   describe('validarArchivoGuia y validarFirmaBinariaGuia', () => {
-    it('acepta MIME permitidos hasta 5 MB exactos y rechaza tipos/tamaños prohibidos', () => {
+    it('acepta MIME permitidos hasta 4 MB exactos y rechaza tipos/tamaños prohibidos', () => {
       const mimesAceptados = [
         'application/pdf',
         'image/jpeg',

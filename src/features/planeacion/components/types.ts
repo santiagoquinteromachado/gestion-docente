@@ -33,6 +33,7 @@ export type PlaneacionItem = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico: string | null;
+  justificacion_ia: string | null;
   recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
   created_at: string;
@@ -45,6 +46,7 @@ export type PlaneacionGuardadaData = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico: string | null;
+  justificacion_ia: string | null;
   recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
   created_at: string;
@@ -55,6 +57,7 @@ export type CrearPlaneacionPayload = {
   fecha_clase: string;
   tema: string;
   objetivo_pedagogico?: string | null;
+  justificacion_ia?: string | null;
   recursos_urls: RecursoPlaneacionMixto[];
   ejecutada: boolean;
 };
@@ -117,4 +120,9 @@ export type PlaneacionAcciones = {
       pathEliminado: string;
     }>
   >;
+  generarJustificacionIa: (input: {
+    asignacion_id: string;
+    tema: string;
+    objetivo_pedagogico?: string | null;
+  }) => Promise<AccionPlaneacionResultado<{ justificacion: string }>>;
 };

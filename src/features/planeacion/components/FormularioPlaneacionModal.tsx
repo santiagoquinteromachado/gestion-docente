@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { AulaIcon } from '@/shared/ui/AulaIcons';
+import { useEstadoConexion } from '@/shared/ui/useEstadoConexion';
 import {
   ActualizarPlaneacionSchema,
   CrearPlaneacionSchema,
@@ -13,6 +14,7 @@ import {
   type RecursoStorageGuia,
 } from '../schemas/planeacion.schema';
 import type {
+  AccionPlaneacionResultado,
   ActualizarPlaneacionPayload,
   CrearPlaneacionPayload,
   MateriaPlaneacionItem,
@@ -62,6 +64,11 @@ type FormularioPlaneacionModalProps = {
   onCerrar: () => void;
   onCrear: (input: CrearPlaneacionPayload) => Promise<string | null>;
   onActualizar: (input: ActualizarPlaneacionPayload) => Promise<string | null>;
+  onGenerarJustificacionIa: (input: {
+    asignacion_id: string;
+    tema: string;
+    objetivo_pedagogico?: string | null;
+  }) => Promise<AccionPlaneacionResultado<{ justificacion: string }>>;
 };
 
 export function FormularioPlaneacionModal({
@@ -72,6 +79,7 @@ export function FormularioPlaneacionModal({
   onCerrar,
   onCrear,
   onActualizar,
+  onGenerarJustificacionIa,
 }: FormularioPlaneacionModalProps) {
   const sessionKey = `${abierto ? 'open' : 'closed'}-${planeacionEditar?.id ?? 'new'}-${fechaHoy}`;
   const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
@@ -85,6 +93,9 @@ export function FormularioPlaneacionModal({
   const [tema, setTema] = useState<string>(planeacionEditar?.tema ?? '');
   const [objetivoPedagogico, setObjetivoPedagogico] = useState<string>(
     planeacionEditar?.objetivo_pedagogico ?? '',
+  );
+  const [justificacionIa, setJustificacionIa] = useState<string>(
+    planeacionEditar?.justificacion_ia ?? '',
   );
   const [enlaces, setEnlaces] = useState<RecursoEnlaceItem[]>(() =>
     extraerEnlacesEditables(planeacionEditar?.recursos_urls ?? []),
@@ -102,6 +113,11 @@ export function FormularioPlaneacionModal({
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
+  const [generandoIa, setGenerandoIa] = useState(false);
+  const [errorIa, setErrorIa] = useState<string | null>(null);
+  const [avisoIa, setAvisoIa] = useState<string | null>(null);
+
+  const enLinea = useEstadoConexion();
 
   if (sessionKey !== prevSessionKey) {
     setPrevSessionKey(sessionKey);
@@ -111,6 +127,7 @@ export function FormularioPlaneacionModal({
     setFechaClase(planeacionEditar?.fecha_clase ?? fechaHoy);
     setTema(planeacionEditar?.tema ?? '');
     setObjetivoPedagogico(planeacionEditar?.objetivo_pedagogico ?? '');
+    setJustificacionIa(planeacionEditar?.justificacion_ia ?? '');
     setEnlaces(extraerEnlacesEditables(planeacionEditar?.recursos_urls ?? []));
     setAdjuntosStorage(
       extraerAdjuntosStorage(planeacionEditar?.recursos_urls ?? []),
@@ -121,6 +138,9 @@ export function FormularioPlaneacionModal({
     setErrorRecurso(null);
     setTocado(false);
     setErrorServidor(null);
+    setGenerandoIa(false);
+    setErrorIa(null);
+    setAvisoIa(null);
   }
 
   useEffect(() => {
@@ -157,6 +177,8 @@ export function FormularioPlaneacionModal({
     tema,
     objetivo_pedagogico:
       objetivoPedagogico.trim().length > 0 ? objetivoPedagogico : null,
+    justificacion_ia:
+      justificacionIa.trim().length > 0 ? justificacionIa : null,
     recursos_urls: recursosCombinados,
     ejecutada,
   };
@@ -201,6 +223,52 @@ export function FormularioPlaneacionModal({
 
   function eliminarEnlace(index: number) {
     setEnlaces((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  async function handleGenerarJustificacionIa() {
+    if (
+      !enLinea ||
+      guardando ||
+      generandoIa ||
+      materiasActivas.length === 0 ||
+      tema.trim().length < 3 ||
+      !asignacionId
+    ) {
+      return;
+    }
+
+    setErrorIa(null);
+    setAvisoIa(null);
+    setGenerandoIa(true);
+    try {
+      const resultado = await onGenerarJustificacionIa({
+        asignacion_id: asignacionId,
+        tema: tema.trim(),
+        objetivo_pedagogico:
+          objetivoPedagogico.trim().length > 0
+            ? objetivoPedagogico.trim()
+            : null,
+      });
+
+      if (!resultado.ok) {
+        setErrorIa(resultado.error);
+        return;
+      }
+
+      setJustificacionIa(resultado.data.justificacion);
+      setAvisoIa(
+        'Borrador sugerido por IA. Revisa y ajusta el texto antes de guardar.',
+      );
+      if (!tocado) {
+        setTocado(true);
+      }
+    } catch {
+      setErrorIa(
+        'No fue posible generar la justificación pedagógica en este momento.',
+      );
+    } finally {
+      setGenerandoIa(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -379,6 +447,82 @@ export function FormularioPlaneacionModal({
                 placeholder="Describe qué aprenderán los estudiantes y las actividades clave..."
                 className="w-full min-h-[100px] rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 disabled:opacity-60"
               />
+            </div>
+
+            {/* Justificación pedagógica (opcional, asistida por IA) */}
+            <div className="flex flex-col gap-gutter-xs">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div className="flex items-center gap-gutter-sm">
+                  <label
+                    htmlFor="plan-justificacion"
+                    className="font-label text-label-lg text-light-on-surface"
+                  >
+                    Justificación pedagógica (opcional)
+                  </label>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                    {justificacionIa.trim().length}/2500
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={
+                    !enLinea ||
+                    guardando ||
+                    generandoIa ||
+                    materiasActivas.length === 0 ||
+                    tema.trim().length < 3
+                  }
+                  onClick={() => void handleGenerarJustificacionIa()}
+                  className="min-h-12 inline-flex items-center justify-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-md font-label text-label-sm text-light-primary transition-colors duration-state-change hover:bg-light-surface-container disabled:opacity-60"
+                >
+                  <AulaIcon name="sparkles" className="w-4 h-4 shrink-0" />
+                  <span>
+                    {generandoIa
+                      ? 'Generando...'
+                      : 'Generar justificación con IA'}
+                  </span>
+                </button>
+              </div>
+
+              <textarea
+                id="plan-justificacion"
+                rows={4}
+                maxLength={2500}
+                disabled={guardando || generandoIa}
+                value={justificacionIa}
+                onChange={(event) => {
+                  setJustificacionIa(event.target.value);
+                  setErrorIa(null);
+                  if (!tocado) setTocado(true);
+                }}
+                placeholder="Sustenta por qué es pertinente esta clase para el grupo o solicita un borrador con IA..."
+                className="w-full min-h-[112px] rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 disabled:opacity-60"
+              />
+
+              {!enLinea ? (
+                <p className="font-label text-label-sm text-on-pending-amber-bg">
+                  Conéctate a internet para generar sugerencias con IA.
+                </p>
+              ) : null}
+
+              {avisoIa ? (
+                <p
+                  role="status"
+                  className="rounded-md border border-brand-blue/25 bg-light-primary-container/50 px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-primary-container"
+                >
+                  {avisoIa}
+                </p>
+              ) : null}
+
+              {errorIa ? (
+                <p
+                  role="alert"
+                  className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-md py-gutter-xs font-label text-label-sm text-on-absent-red-bg"
+                >
+                  {errorIa}
+                </p>
+              ) : null}
             </div>
 
             {/* Enlaces externos y guías privadas preservadas */}

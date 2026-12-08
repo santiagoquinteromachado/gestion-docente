@@ -3,7 +3,7 @@ import type { Json } from '@/shared/supabase/types';
 import { FechaAulaSchema } from '@/shared/utils/serviceHelpers';
 
 export const BUCKET_GUIAS = 'guias' as const;
-export const MAX_TAMANO_GUIA_BYTES = 5 * 1024 * 1024;
+export const MAX_TAMANO_GUIA_BYTES = 4 * 1024 * 1024;
 export const MIME_TYPES_GUIA_PERMITIDOS = [
   'application/pdf',
   'image/jpeg',
@@ -69,7 +69,7 @@ export const RecursoStorageGuiaSchema = z.object({
     .positive('El tamaño del archivo debe ser mayor a 0 bytes.')
     .max(
       MAX_TAMANO_GUIA_BYTES,
-      'El archivo supera el tamaño máximo permitido de 5 MB.',
+      'El archivo supera el tamaño máximo permitido de 4 MB.',
     ),
 });
 
@@ -91,6 +91,11 @@ export const CrearPlaneacionSchema = z.object({
     .string({ error: 'El objetivo pedagógico debe ser texto.' })
     .trim()
     .max(2000, 'El objetivo pedagógico no puede superar los 2000 caracteres.')
+    .nullish(),
+  justificacion_ia: z
+    .string({ error: 'La justificación pedagógica debe ser texto.' })
+    .trim()
+    .max(2500, 'La justificación pedagógica no puede superar los 2500 caracteres.')
     .nullish(),
   recursos_urls: z
     .array(RecursoPlaneacionEntradaSchema, {
@@ -136,6 +141,23 @@ export const EliminarGuiaPlaneacionSchema = z.object({
     .max(500, 'La ruta de la guía no puede superar los 500 caracteres.'),
 });
 
+export const GenerarJustificacionIaSchema = z.object({
+  asignacion_id: z.uuid('El identificador de la asignación no es válido.'),
+  tema: z
+    .string({ error: 'El tema de la clase es obligatorio.' })
+    .trim()
+    .min(
+      3,
+      'Escribe un tema de al menos 3 caracteres antes de generar la justificación.',
+    )
+    .max(200, 'El tema no puede superar los 200 caracteres.'),
+  objetivo_pedagogico: z
+    .string({ error: 'El objetivo pedagógico debe ser texto.' })
+    .trim()
+    .max(2000, 'El objetivo pedagógico no puede superar los 2000 caracteres.')
+    .nullish(),
+});
+
 export type RecursoPlaneacion = z.infer<typeof RecursoPlaneacionSchema>;
 export type RecursoEnlacePlaneacion = RecursoPlaneacion;
 export type RecursoStorageGuia = z.infer<typeof RecursoStorageGuiaSchema>;
@@ -160,6 +182,9 @@ export type ObtenerUrlFirmadaGuiaInput = z.infer<
 >;
 export type EliminarGuiaPlaneacionInput = z.infer<
   typeof EliminarGuiaPlaneacionSchema
+>;
+export type GenerarJustificacionIaInput = z.infer<
+  typeof GenerarJustificacionIaSchema
 >;
 
 export function esRecursoStorageGuia(

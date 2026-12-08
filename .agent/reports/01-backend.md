@@ -1,46 +1,32 @@
-# REPORT — Agente 01: Backend / Supabase (Sprint S1)
+# REPORT — Agente 01: Backend / Supabase (Sprint S5)
 
 ## Metadatos
-- Estado: ✅ Completado
-- Sprint: S1
+- Estado: ✅ Fase 1 Backend S5 completada (`0` errores TypeScript, `0` errores ESLint, `177/177` tests S1–S4 en verde)
+- Sprint: S5
 
 ## Archivos creados / modificados
-| Ruta | Acción | Notas |
+| Ruta | Acción | Exportaciones / Cambios clave |
 |---|---|---|
-| `src/shared/supabase/types.ts` | creado | Tipado `Database` (`type`, sin `interface` ni `any`) para las 6 tablas (`grupos`, `estudiantes`, `carga_academica`, `asistencias`, `observaciones`, `planeaciones`), `Relationships`, `Views`, `Functions`, 2 ENUMs (`estado_asistencia`, `categoria_observacion`), `CompositeTypes` y auxiliares (`Json`, `Tables`, `TablesInsert`, `TablesUpdate`, `Enums`). |
-| `src/shared/supabase/client.ts` | modificado | Añadido genérico `<Database>` en `createBrowserClient<Database>(...)` preservando la lógica existente. |
-| `src/shared/supabase/server.ts` | modificado | Añadido genérico `<Database>` en `createServerClient<Database>(...)` preservando la lógica existente. |
-| `src/middleware.ts` | modificado | Añadido genérico `<Database>` en `createServerClient<Database>(...)` preservando validación con `getUser()`. |
-| `src/shared/supabase/offlineQueue.ts` | creado | Contrato `QueueOp` y `OfflineQueue`, protección SSR estricta (`typeof window !== 'undefined'`), persistencia en `localStorage` (`gd_offline_queue_v1`), guard de concurrencia en `flush()`, `clear()`, factory `createOfflineQueue` y singleton `offlineQueue`. |
-| `src/features/auth/schemas/login.schema.ts` | creado | `LoginSchema` (`email` con trim + validación de correo, `password` min 6 caracteres) y tipo `LoginInput`. |
-| `src/features/carga-academica/schemas/grupo.schema.ts` | creado | `GrupoSchema` (`nombre` 1..50, `anio_lectivo` entero 2020..2100 default 2026) y tipos `GrupoInput`, `GrupoFormInput`. |
-| `src/features/carga-academica/schemas/carga.schema.ts` | creado | `CargaAcademicaSchema` (`grupo_id`, `materia`, `color_hex` default `#3B82F6`), `CambiarEstadoCargaSchema` (`id`, `activa`) y tipos inferidos. |
-| `src/features/carga-academica/schemas/importar-estudiantes.schema.ts` | creado | `EstudianteImportadoSchema`, `ListaImportacionSchema` (sin `numero_lista` duplicados), `ImportarEstudiantesPayloadSchema` y tipos inferidos. |
-| `src/features/carga-academica/services/parseEstudiantesPegados.ts` | creado | Función pura `parseEstudiantesPegados(rawText)` para limpiar prefijos de Excel/Word, preservar tildes y `ñ`, numerar secuencialmente, validar cada fila y retornar `filas`, `estudiantesValidos`, `esValido` y `errores`. |
-| `src/features/carga-academica/repositories/grupos.repository.ts` | creado | `createGruposRepository` con `listByDocente`, `findById` y `create`. |
-| `src/features/carga-academica/repositories/carga.repository.ts` | creado | `createCargaRepository` con `listByDocente` (con join a `grupos`), `findById`, `create` y `setActiva` (archivar/reactivar sin borrar). |
-| `src/features/carga-academica/repositories/estudiantes.repository.ts` | creado | `createEstudiantesRepository` con `listByGrupo`, `countByGrupoIds` y `upsertMany` (`onConflict: 'grupo_id,numero_lista'`). |
-| `src/features/carga-academica/services/carga-academica.service.ts` | creado | `createCargaAcademicaService` obteniendo `docente_id` desde `supabase.auth.getUser()`, validando entradas con `safeParse()`, verificando pertenencia del grupo/carga y exponiendo `obtenerResumenDashboard`, `crearGrupo`, `crearCargaAcademica`, `cambiarEstadoCarga`, `importarEstudiantes` y `listarEstudiantesDeGrupo`. |
+| `src/shared/ai/sanitizarPiiEstudiante.ts` | creado | Exporta `MARCADOR_ESTUDIANTE` (`'el estudiante'`), `sanitizarPiiEstudiante(texto, nombreCompleto?, opciones?)` y `contieneNombreEstudiante(texto, nombreCompleto?)`. Redacta correos (`[correo redactado]`), documentos tras `CC`/`TI`/`NUIP`/`RC`/`documento`/`identificación` (`[documento redactado]`), teléfonos de 7+ dígitos (`[teléfono redactado]`) preservando fechas `YYYY-MM-DD`, y sustituye nombre completo, `aliasAdicionales` y tokens significativos (`>= 2` chars sin conectores) de forma insensible a mayúsculas y tildes respetando fronteras Unicode, colapsando repeticiones y preservando saltos de línea. |
+| `src/shared/ai/geminiClient.ts` | creado | Exporta `GEMINI_API_BASE_URL`, `GEMINI_MODEL_DEFAULT` (`'gemini-2.5-flash'`), `GEMINI_TIMEOUT_MS` (`15_000`), `GeminiGenerateContentResponseSchema`, `GenerarTextoGeminiInput`, `GenerarTextoGeminiDeps` y `generarTextoGemini(input, deps?)`. Ejecución exclusiva en servidor (`typeof window !== 'undefined'` -> `DomainError(..., 'FORBIDDEN')`), `fetch` nativo con header `x-goog-api-key`, `AbortSignal.timeout(timeoutMs)`, validación de modelo `/^[a-z0-9._-]{3,64}$/i`, validación Zod de respuesta y mapeo de errores sin exponer `GEMINI_API_KEY`. |
+| `src/features/planeacion/schemas/planeacion.schema.ts` | modificado | Actualiza `MAX_TAMANO_GUIA_BYTES` a `4 * 1024 * 1024` (4 MB) y mensaje en `RecursoStorageGuiaSchema`. Añade `justificacion_ia` (`.string().trim().max(2500).nullish()`, sin `.default`) a `CrearPlaneacionSchema` y por extensión a `ActualizarPlaneacionSchema`. Agrega `GenerarJustificacionIaSchema` y `GenerarJustificacionIaInput`. |
+| `src/features/planeacion/services/guiasStorage.ts` | modificado | Actualiza mensaje de límite máximo en `validarArchivoGuia` de `'5 MB'` a `'4 MB'`. |
+| `src/features/planeacion/services/planeacion.service.ts` | modificado | Actualiza mensaje de límite real en `subirGuiaPlaneacion` a `'4 MB'`. En `crearPlaneacion` y `actualizarPlaneacion` normaliza y persiste `justificacion_ia` condicionalmente solo cuando `!== undefined`. Agrega `generarJustificacionIa(input, aiDeps?)` usando `cargaRepo.findByIdWithGrupo(datos.asignacion_id, docenteId)` y `generarTextoGemini` sin persistir en BD. |
+| `src/features/observador/schemas/observacion.schema.ts` | modificado | Agrega `SugerirDetalleFormalIaSchema` (`id`, `categoria?`, `borrador_actual?`) y exporta `SugerirDetalleFormalIaInput`. |
+| `src/features/observador/repositories/observador.repository.ts` | modificado | Agrega `findByIdConContexto(id, docenteId): Promise<ObservacionBandejaRow \| null>` con `.eq('id', id).eq('docente_id', docenteId).maybeSingle()`. |
+| `src/features/observador/services/observador.service.ts` | modificado | Agrega `sugerirDetalleFormalConIa(input, aiDeps?)` con `requireDocenteId`, validación de existencia y rechazo `DOMAIN_RULE` si `anulada === true`, saneamiento estricto con `sanitizarPiiEstudiante` de `nota_rapida` y `borrador_actual`, envío a Gemini sin `nombre_completo`, `numero_lista` ni `estudiante_id`, y retorno `{ sugerencia }` sin modificar la BD (Human-in-the-Loop). |
 
-## Comandos ejecutados
-| Comando | Resultado | Evidencia |
+## Verificaciones ejecutadas
+| Comando | Resultado | Evidencia observada |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores ni advertencias de tipado. |
-| `npm run lint` | ✅ | `> gestion-docente@0.1.0 lint` / `> eslint`, exit code `0`, 0 errores. |
-| `Get-ChildItem -Path src -Recurse -File \| Select-String -Pattern "SERVICE_ROLE\|sb_secret_\|getSession\("\|:\s*any\b\|\bas\s+any\b"` | ✅ | Exit code `0`, 0 coincidencias encontradas en `src/`. |
+| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'NEXT_PUBLIC_GEMINI\|SERVICE_ROLE_KEY\|sb_secret_\|getPublicUrl\|getSession\(\)\|toISOString\(\)\.slice\(0,\s*10\)\|:\s*any\b\|\bas\s+any\b'` | ✅ | Exit code `0`. `0` usos reales; únicas 3 coincidencias son del mock `getPublicUrlMock` en `src/features/planeacion/services/guiasStorage.test.ts` (líneas 519, 543, 560). |
+| `Get-ChildItem -Path src -Recurse -File -Include *.ts,*.tsx \| Select-String -Pattern 'GEMINI_API_KEY'` | ✅ | Exit code `0`. Única coincidencia: `src/shared/ai/geminiClient.ts:68`. |
+| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores ni advertencias. |
+| `npm run lint` | ✅ | `> gestion-docente@0.1.0 lint` / `> eslint`, exit code `0`. |
+| `npx vitest run` | ✅ | Exit code `0`. `Test Files  16 passed (16)`, `Tests  177 passed (177)`, duración `43.77s`. |
 
-## Checks del Gate
-- [x] `src/shared/supabase/types.ts` tipa exactamente las 6 tablas y 2 ENUMs de `supabase/schema.sql` usando `type` (compatible con `@supabase/supabase-js@2.120.0`) y cero `any`.
-- [x] `<Database>` añadido en `src/shared/supabase/client.ts`, `src/shared/supabase/server.ts` y `src/middleware.ts` sin alterar la lógica existente.
-- [x] `src/shared/supabase/offlineQueue.ts` implementa `QueueOp`, `OfflineQueue`, protección SSR, persistencia en `localStorage`, guard de concurrencia en `flush()`, `clear()`, `createOfflineQueue` y `offlineQueue`.
-- [x] Esquemas Zod creados en `src/features/auth/schemas/login.schema.ts` y `src/features/carga-academica/schemas/*` con mensajes claros en español.
-- [x] Parser puro `parseEstudiantesPegados` implementado y validando filas con `EstudianteImportadoSchema` y `ListaImportacionSchema`.
-- [x] Repositorios y servicio de `carga-academica` implementados con inyección de `SupabaseClient<Database>`, obtención de `docente_id` vía `getUser()`, `safeParse()` y verificación de pertenencia.
-- [x] `npx tsc --noEmit` y `npm run lint` completados con 0 errores tras la última edición.
-- [x] Sin acceso a `.env*`, sin `SERVICE_ROLE_KEY`, sin `getSession()`, sin `git commit`/`git push`.
-
-## Blockers / Hallazgos
-- Ninguno. Nota técnica: en `zod@4.6.7`, `z.string().email()` está marcado como `@deprecated` en tipos; se utilizó `.pipe(z.email(...))` tras `.trim()` en `LoginSchema` y `z.uuid(...)` en los esquemas de `carga-academica` para mantener compatibilidad limpia sin advertencias.
-
-## Próximo paso
-- Lanzar Agente 02 (`02-frontend`) para implementar las vistas y componentes de Login y Consola/Carga Académica (S1) consumiendo los esquemas, `parseEstudiantesPegados`, `offlineQueue` y servicios creados.
+## Checks de Seguridad y Privacidad
+- [x] `geminiClient.ts` bloquea ejecución en navegador (`typeof window !== 'undefined'`), usa `x-goog-api-key`, `AbortSignal.timeout(15000)`, nunca usa `NEXT_PUBLIC_` ni expone `GEMINI_API_KEY`.
+- [x] `observador.service.ts` sanea `nota_rapida` y `borrador_actual` con `sanitizarPiiEstudiante` antes de invocar a Gemini, excluye `nombre_completo`, `numero_lista` y `estudiante_id` del prompt, y no persiste ni marca `revisada_en_pc = true`.
+- [x] Todas las consultas/operaciones usan `requireDocenteId(supabase)` (`auth.getUser()`) y `.eq('docente_id', docenteId)`.
+- [x] Sin modificaciones en UI, `src/app/`, `supabase/`, `next.config.ts`, `package.json`, `.env*`, ni archivos `*.test.ts`.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState, type FormEvent } from 'react';
+import { AulaIcon } from '@/shared/ui/AulaIcons';
 import { LoginSchema } from '../schemas/login.schema';
 
 export type LoginActionState = {
@@ -63,21 +64,21 @@ export function LoginForm({ loginAction }: LoginFormProps) {
       action={formAction}
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-5"
+      className="flex flex-col gap-gutter-lg"
     >
       {errorBanner ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#EF4444] bg-red-50 px-4 py-3 text-base font-medium text-red-900"
+          className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-absent-red-bg"
         >
           {errorBanner}
         </div>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-gutter-xs">
         <label
           htmlFor="login-email"
-          className="block text-base font-semibold text-slate-900"
+          className="font-label text-label-lg text-light-on-surface"
         >
           Correo institucional o personal
         </label>
@@ -101,27 +102,27 @@ export function LoginForm({ loginAction }: LoginFormProps) {
           }}
           placeholder="docente@escuela.edu"
           aria-invalid={Boolean(clientErrors.email)}
-          className={`min-h-12 w-full rounded-xl border bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+          className={`min-h-12 w-full rounded-md border bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 transition-colors duration-state-change ${
             clientErrors.email
-              ? 'border-[#EF4444] focus:ring-[#EF4444]/30'
-              : 'border-slate-300 focus:border-[#3B82F6] focus:ring-[#3B82F6]/30'
+              ? 'border-absent-red focus:ring-2 focus:ring-absent-red/20'
+              : 'border-light-outline-variant focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20'
           }`}
         />
         {clientErrors.email ? (
-          <p className="text-sm font-medium text-[#EF4444]">
+          <p className="font-label text-label-sm text-on-absent-red-bg">
             {clientErrors.email}
           </p>
         ) : null}
       </div>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-gutter-xs">
         <label
           htmlFor="login-password"
-          className="block text-base font-semibold text-slate-900"
+          className="font-label text-label-lg text-light-on-surface"
         >
           Contraseña
         </label>
-        <div className="flex gap-2">
+        <div className="flex gap-gutter-sm">
           <input
             id="login-password"
             name="password"
@@ -141,22 +142,29 @@ export function LoginForm({ loginAction }: LoginFormProps) {
             }}
             placeholder="Mínimo 6 caracteres"
             aria-invalid={Boolean(clientErrors.password)}
-            className={`min-h-12 w-full rounded-xl border bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+            className={`min-h-12 w-full rounded-md border bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 transition-colors duration-state-change ${
               clientErrors.password
-                ? 'border-[#EF4444] focus:ring-[#EF4444]/30'
-                : 'border-slate-300 focus:border-[#3B82F6] focus:ring-[#3B82F6]/30'
+                ? 'border-absent-red focus:ring-2 focus:ring-absent-red/20'
+                : 'border-light-outline-variant focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20'
             }`}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="min-h-12 shrink-0 rounded-xl border border-slate-300 bg-slate-50 px-4 text-base font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40"
+            aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+            className="min-h-12 shrink-0 inline-flex items-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container px-gutter-md font-label text-label-lg text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container-high"
           >
-            {showPassword ? 'Ocultar' : 'Ver'}
+            <AulaIcon
+              name={showPassword ? 'eye_off' : 'eye'}
+              className="w-5 h-5 shrink-0"
+            />
+            <span className="hidden sm:inline">
+              {showPassword ? 'Ocultar' : 'Ver'}
+            </span>
           </button>
         </div>
         {clientErrors.password ? (
-          <p className="text-sm font-medium text-[#EF4444]">
+          <p className="font-label text-label-sm text-on-absent-red-bg">
             {clientErrors.password}
           </p>
         ) : null}
@@ -165,9 +173,9 @@ export function LoginForm({ loginAction }: LoginFormProps) {
       <button
         type="submit"
         disabled={isPending}
-        className="min-h-12 w-full rounded-xl bg-[#3B82F6] px-6 text-base font-semibold text-white shadow-xs transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/50 disabled:cursor-not-allowed disabled:bg-blue-300"
+        className="min-h-12 w-full rounded-md bg-light-primary px-gutter-xl font-label text-label-lg text-light-on-primary shadow-sm transition-opacity duration-state-change hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isPending ? 'Ingresando...' : 'Entrar a Mis Clases'}
+        {isPending ? 'Ingresando...' : 'Entrar a Aula Clara'}
       </button>
     </form>
   );

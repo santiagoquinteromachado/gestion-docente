@@ -73,3 +73,5 @@ export interface OfflineQueue {
   - `fecha`: regex `^\d{4}-\d{2}-\d{2}$`.
   - `categoria`: enum de las 5 categorías de DB.
   - `nota_rapida`: string trim mínimo 5 caracteres.
+
+  

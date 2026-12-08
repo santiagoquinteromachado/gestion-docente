@@ -1,4 +1,58 @@
+import Link from 'next/link';
+import { AulaIcon } from '@/shared/ui/AulaIcons';
 import type { CargaConGrupoItem } from './types';
+
+type PastelStyle = {
+  cardBg: string;
+  titleInk: string;
+  codeInk: string;
+};
+
+const PASTEL_VARIANTS: Record<'sci' | 'sci-alt' | 'math' | 'math-alt', PastelStyle> = {
+  sci: {
+    cardBg: 'bg-subject-sci-bg',
+    titleInk: 'text-on-subject-sci-bg',
+    codeInk: 'text-on-subject-sci-bg',
+  },
+  'sci-alt': {
+    cardBg: 'bg-subject-sci-alt-bg',
+    titleInk: 'text-on-subject-sci-alt-bg',
+    codeInk: 'text-on-subject-sci-alt-bg',
+  },
+  math: {
+    cardBg: 'bg-subject-math-bg',
+    titleInk: 'text-on-subject-math-bg',
+    codeInk: 'text-on-subject-math-bg',
+  },
+  'math-alt': {
+    cardBg: 'bg-subject-math-alt-bg',
+    titleInk: 'text-on-subject-math-alt-bg',
+    codeInk: 'text-on-subject-math-alt-bg',
+  },
+};
+
+function obtenerEstiloPastel(colorHex: string): PastelStyle {
+  const hex = colorHex.trim().toUpperCase();
+
+  switch (hex) {
+    case '#10B981':
+    case '#14B8A6':
+    case '#0D9488':
+      return PASTEL_VARIANTS.sci;
+    case '#0EA5E9':
+    case '#0891B2':
+      return PASTEL_VARIANTS['sci-alt'];
+    case '#F59E0B':
+    case '#EA580C':
+    case '#EC4899':
+      return PASTEL_VARIANTS['math-alt'];
+    case '#3B82F6':
+    case '#2563EB':
+    case '#8B5CF6':
+    default:
+      return PASTEL_VARIANTS.math;
+  }
+}
 
 type TarjetaCargaAcademicaProps = {
   carga: CargaConGrupoItem;
@@ -14,41 +68,44 @@ export function TarjetaCargaAcademica({
     cantidadEstudiantes === 1
       ? '1 estudiante'
       : `${cantidadEstudiantes} estudiantes`;
+  const style = obtenerEstiloPastel(carga.color_hex);
 
   return (
-    <article
-      style={{ borderLeftColor: carga.color_hex }}
-      className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 border-l-[6px] bg-white p-5 shadow-xs transition-colors hover:border-slate-300"
+    <Link
+      href={`/clase/${carga.id}`}
+      className={`group h-full min-h-[144px] text-left rounded-lg ${style.cardBg} border border-light-outline-variant p-gutter-lg shadow-sm hover:shadow-md transition-shadow duration-state-change ease-state-change flex flex-col justify-between gap-gutter-lg`}
     >
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-900">
-            <span
-              aria-hidden="true"
-              style={{ backgroundColor: carga.color_hex }}
-              className="h-3 w-3 shrink-0 rounded-full"
-            />
-            <span>{nombreGrupo}</span>
-          </span>
+      <div className="w-full flex items-center justify-between gap-gutter-xs">
+        <span
+          className={`inline-flex items-center gap-1.5 font-mono text-mono-sm ${style.codeInk} bg-light-surface-container-low px-gutter-sm py-gutter-xs rounded-full`}
+        >
+          <span
+            aria-hidden="true"
+            style={{ backgroundColor: carga.color_hex }}
+            className="w-2 h-2 rounded-full shrink-0"
+          />
+          <span className="truncate">{nombreGrupo}</span>
+        </span>
 
-          <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-semibold text-[#166534]">
-            Activa
-          </span>
-        </div>
+        <span
+          title="Sincronizado"
+          aria-label="Sincronizado"
+          className="inline-flex items-center justify-center text-sync-green shrink-0"
+        >
+          <AulaIcon name="cloud_done" className="w-[18px] h-[18px]" />
+        </span>
+      </div>
 
-        <h3 className="text-xl font-bold leading-snug text-slate-900">
+      <div className="flex flex-col gap-gutter-xs">
+        <h3
+          className={`font-headline text-title-lg ${style.titleInk} text-balance group-hover:underline decoration-1 underline-offset-2`}
+        >
           {carga.materia}
         </h3>
+        <p className="font-body text-body-md text-light-on-surface-variant tabular-nums">
+          {etiquetaEstudiantes}
+        </p>
       </div>
-
-      <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-base text-slate-700">
-        <span className="font-medium">{etiquetaEstudiantes}</span>
-        {carga.grupo ? (
-          <span className="text-sm font-medium text-slate-500">
-            Año {carga.grupo.anio_lectivo}
-          </span>
-        ) : null}
-      </div>
-    </article>
+    </Link>
   );
 }

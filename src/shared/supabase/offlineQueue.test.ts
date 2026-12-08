@@ -97,9 +97,16 @@ describe('offlineQueue', () => {
 
     it('notifica cambios en onStatusChange al encolar, vaciar y limpiar, y respeta la desuscripción', async () => {
       stubBrowserEnv(true);
+      const getUserMock = vi.fn().mockResolvedValue({
+        data: { user: { id: 'docente-s1' } },
+        error: null,
+      });
       const upsertMock = vi.fn().mockResolvedValue({ error: null });
       const fromMock = vi.fn().mockReturnValue({ upsert: upsertMock });
-      const client = { from: fromMock } as unknown as SupabaseClient<Database>;
+      const client = {
+        auth: { getUser: getUserMock },
+        from: fromMock,
+      } as unknown as SupabaseClient<Database>;
 
       const queue = createOfflineQueue({
         storageKey: 'test_listeners_queue',
@@ -183,10 +190,15 @@ describe('offlineQueue', () => {
       const { storage } = stubBrowserEnv(true);
       const storageKey = 'test_flush_ok_queue';
 
+      const getUserMock = vi.fn().mockResolvedValue({
+        data: { user: { id: 'docente-s1' } },
+        error: null,
+      });
       const upsertMock = vi.fn().mockResolvedValue({ error: null });
       const insertMock = vi.fn().mockResolvedValue({ error: null });
-      const eqMock = vi.fn().mockResolvedValue({ error: null });
-      const updateMock = vi.fn().mockReturnValue({ eq: eqMock });
+      const eqDocenteMock = vi.fn().mockResolvedValue({ error: null });
+      const eqIdMock = vi.fn().mockReturnValue({ eq: eqDocenteMock });
+      const updateMock = vi.fn().mockReturnValue({ eq: eqIdMock });
 
       const fromMock = vi.fn((table: string) => {
         if (table === 'asistencias') return { upsert: upsertMock };
@@ -194,7 +206,10 @@ describe('offlineQueue', () => {
         return { update: updateMock };
       });
 
-      const client = { from: fromMock } as unknown as SupabaseClient<Database>;
+      const client = {
+        auth: { getUser: getUserMock },
+        from: fromMock,
+      } as unknown as SupabaseClient<Database>;
       const queue = createOfflineQueue({
         storageKey,
         getClient: () => client,
@@ -225,25 +240,31 @@ describe('offlineQueue', () => {
 
       expect(fromMock).toHaveBeenCalledWith('asistencias');
       expect(upsertMock).toHaveBeenCalledWith(
-        { estudiante_id: 'est-1', estado: 'ausente' },
+        { docente_id: 'docente-s1', estudiante_id: 'est-1', estado: 'ausente' },
         { onConflict: 'carga_id,estudiante_id,fecha' },
       );
 
       expect(fromMock).toHaveBeenCalledWith('observaciones');
       expect(insertMock).toHaveBeenCalledWith({
+        docente_id: 'docente-s1',
         estudiante_id: 'est-1',
         descripcion: 'No trajo cuaderno',
       });
 
       expect(fromMock).toHaveBeenCalledWith('planeaciones');
       expect(updateMock).toHaveBeenCalledWith({ completada: true });
-      expect(eqMock).toHaveBeenCalledWith('id', 'plan-1');
+      expect(eqIdMock).toHaveBeenCalledWith('id', 'plan-1');
+      expect(eqDocenteMock).toHaveBeenCalledWith('docente_id', 'docente-s1');
     });
 
     it('flush() conserva únicamente las operaciones fallidas ante un fallo parcial', async () => {
       stubBrowserEnv(true);
       const storageKey = 'test_flush_partial_queue';
 
+      const getUserMock = vi.fn().mockResolvedValue({
+        data: { user: { id: 'docente-s1' } },
+        error: null,
+      });
       const upsertMock = vi.fn().mockResolvedValue({ error: null });
       const insertMock = vi
         .fn()
@@ -254,7 +275,10 @@ describe('offlineQueue', () => {
         return { insert: insertMock };
       });
 
-      const client = { from: fromMock } as unknown as SupabaseClient<Database>;
+      const client = {
+        auth: { getUser: getUserMock },
+        from: fromMock,
+      } as unknown as SupabaseClient<Database>;
       const queue = createOfflineQueue({
         storageKey,
         getClient: () => client,
@@ -274,6 +298,15 @@ describe('offlineQueue', () => {
       const result = await queue.flush();
 
       expect(result).toEqual({ ok: 1, failed: 1 });
+      expect(upsertMock).toHaveBeenCalledWith(
+        { docente_id: 'docente-s1', estudiante_id: 'est-1', estado: 'ausente' },
+        undefined,
+      );
+      expect(insertMock).toHaveBeenCalledWith({
+        docente_id: 'docente-s1',
+        estudiante_id: 'est-2',
+        descripcion: 'Pendiente de sync',
+      });
       expect(await queue.getPendingCount()).toBe(1);
 
       insertMock.mockResolvedValueOnce({ error: null });
@@ -285,13 +318,20 @@ describe('offlineQueue', () => {
     it('flush() es idempotente ante dos llamadas simultáneas sin duplicar mutaciones', async () => {
       stubBrowserEnv(true);
 
+      const getUserMock = vi.fn().mockResolvedValue({
+        data: { user: { id: 'docente-s1' } },
+        error: null,
+      });
       let resolveMutation!: (value: { error: null }) => void;
       const pendingPromise = new Promise<{ error: null }>((resolve) => {
         resolveMutation = resolve;
       });
       const upsertMock = vi.fn().mockReturnValue(pendingPromise);
       const fromMock = vi.fn().mockReturnValue({ upsert: upsertMock });
-      const client = { from: fromMock } as unknown as SupabaseClient<Database>;
+      const client = {
+        auth: { getUser: getUserMock },
+        from: fromMock,
+      } as unknown as SupabaseClient<Database>;
 
       const queue = createOfflineQueue({
         storageKey: 'test_idempotent_queue',

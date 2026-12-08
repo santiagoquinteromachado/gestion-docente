@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S1` |
+| Sprint activo | `S5` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -31,10 +31,10 @@
 |---|---|---|---|---|---|---|
 | `auth` | ✅ | — | — | ✅ | ✅ | S1 |
 | `carga-academica` | ✅ | ✅ | ✅ | ✅ | ✅ | S1 |
-| `asistencia` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2 |
-| `observador` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S2–S3 |
-| `planeacion` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S3 |
-| `auditoria` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | S4–S5 |
+| `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
+| `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S5 |
+| `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3–S5 |
+| `auditoria` | ✅ | ✅ | ✅ | ✅ | ✅ | S4 |
 
 ## 5. Decisiones Arquitectónicas
 - `[AGENTE-00]` Vertical Slice en `src/features/` + rutas delgadas en `src/app/`.
@@ -43,6 +43,16 @@
 - `[AGENTE-00]` Soft delete en observaciones (`anulada = true`) y archivo de materias (`activa = false`).
 - `[AGENTE-00]` Sin `SERVICE_ROLE_KEY`; seguridad delegada 100% a RLS + `getUser()`.
 - `[ORQUESTADOR-S1]` Se instaló `vite` (`devDependencies`, `--legacy-peer-deps`) para satisfacer el `peerDependency` obligatorio de `vitest@5.1.2` y habilitar `npx vitest run`.
+- `[S2-REGLA]` Defensa en profundidad: `.eq('docente_id', docenteId)` obligatorio en toda lectura/mutación por `id`, `asignacion_id` o `grupo_id`.
+- `[S2-REGLA]` Fechas operativas `YYYY-MM-DD` calculadas en `America/Bogota` (`Intl.DateTimeFormat`), prohibido `toISOString().slice(0, 10)`.
+- `[S2-REGLA]` `next.config.ts` sin `cacheComponents` ni `partialPrefetching` para compatibilidad de despliegue en Vercel.
+- `[S2.5-UI]` Migración visual al sistema de diseño AulaClara en modo claro exclusivo (`Red Hat Display`, `Commissioner`, `Source Code Pro`, `@theme` claro, shell 3 destinos `/`, `/gestion`, `/cuenta`, sin `dark:*`, sin datos mock ni fotos estáticas), manteniendo 100% intactos backend, esquemas Zod, repositorios, servicios, `offlineQueue` y las 104 pruebas existentes.
+- `[S3-SEGURIDAD]` `DomainError` + `toSafeUserMessage` en Server Actions y endurecimiento fail-closed en `offlineQueue.ts` (exigiendo `auth.getUser()` y `.eq('docente_id', user.id)` incondicionalmente).
+- `[S3-ALCANCE]` Bandeja de revisión PC en `observador` (`revisada_en_pc`, `detalle_formal`) y CRUD de `planeacion` sin `GEMINI_API_KEY` (reservada para S5).
+- `[S4-ALCANCE]` Nuevo slice `auditoria` con reportes filtrables, métricas consolidadas, CSV seguro (BOM UTF-8, RFC 4180, anti CSV/Formula Injection) e impresión en modo claro; sin migraciones SQL ni `GEMINI_API_KEY`.
+- `[S4-STORAGE]` Adjuntos privados en `planeaciones.recursos_urls` (bucket `'guias'`, MIME PDF/JPG/PNG/WebP, máx. 5 MB, prefijo `${docenteId}/planeaciones/${planeacionId}/...`, Signed URLs temporales sin `getPublicUrl`, subida vía Route Handler `/api/planeacion/guias` para soportar 5 MB sin modificar `next.config.ts`).
+- `[S5-IA]` Cliente REST nativo `src/shared/ai/geminiClient.ts` (`fetch` + `x-goog-api-key` + `AbortSignal.timeout(15000)` + Zod + `DomainError`, sin nuevas dependencias npm), `sanitizarPiiEstudiante.ts` para protección de menores y flujo Human-in-the-Loop estricto en `/planeacion` (`justificacion_ia`) y `/pendientes` (`detalle_formal`).
+- `[S5-VERCEL]` Ajuste del límite máximo de guías privadas de `5 MB` a `4 MB` (`4 * 1024 * 1024`) para prevenir `413 Content Too Large` en Vercel Serverless (techo 4.5 MB).
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

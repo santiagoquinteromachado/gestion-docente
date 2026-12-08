@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AulaIcon } from './AulaIcons';
 
 export type SyncStatusBadgeProps = {
   pendingCount?: number;
@@ -47,21 +48,19 @@ export function SyncStatusBadge({
     <div
       role="status"
       aria-live="polite"
-      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+      className={`inline-flex min-h-[36px] items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change ${
         hayPendientes
-          ? 'bg-[#FEF3C7] text-[#92400E]'
-          : 'bg-[#DCFCE7] text-[#166534]'
+          ? 'bg-pending-amber-bg text-on-pending-amber-bg'
+          : 'bg-sync-green-bg text-on-sync-green-bg'
       }`}
     >
-      <span
-        aria-hidden="true"
-        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-          hayPendientes ? 'bg-[#F59E0B]' : 'bg-[#22C55E]'
-        }`}
+      <AulaIcon
+        name={hayPendientes ? 'cloud_upload' : 'cloud_done'}
+        className="w-4 h-4 shrink-0"
       />
-      <span>
+      <span className="whitespace-nowrap tabular-nums">
         {hayPendientes
-          ? `Guardado en celular · ${count} pendientes`
+          ? `Guardado en celular · ${count} ${count === 1 ? 'pendiente' : 'pendientes'}`
           : 'Sincronizado'}
       </span>
     </div>

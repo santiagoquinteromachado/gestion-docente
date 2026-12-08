@@ -59,20 +59,23 @@ export function GestorGruposPanel({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <h3 className="text-lg font-bold text-slate-900">Crear nuevo grupo</h3>
-        <p className="mt-1 text-base text-slate-600">
-          Ejemplo: <span className="font-semibold text-slate-800">4°</span>,{' '}
-          <span className="font-semibold text-slate-800">4° A</span> o{' '}
-          <span className="font-semibold text-slate-800">5° B</span>.
+    <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-2">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <h3 className="font-headline text-title-lg text-light-on-surface">
+          Crear nuevo grupo
+        </h3>
+        <p className="mt-1 font-body text-body-md text-light-on-surface-variant">
+          Ejemplo:{' '}
+          <span className="font-semibold text-light-on-surface">4°</span>,{' '}
+          <span className="font-semibold text-light-on-surface">4° A</span> o{' '}
+          <span className="font-semibold text-light-on-surface">5° B</span>.
         </p>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-gutter-lg flex flex-col gap-gutter-md">
           {errorMsg ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#EF4444] bg-red-50 px-4 py-3 text-base font-medium text-red-900"
+              className="rounded-md border border-absent-red/30 bg-absent-red-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-absent-red-bg"
             >
               {errorMsg}
             </div>
@@ -81,16 +84,16 @@ export function GestorGruposPanel({
           {successMsg ? (
             <div
               role="status"
-              className="rounded-xl border border-[#22C55E] bg-[#DCFCE7] px-4 py-3 text-base font-medium text-[#166534]"
+              className="rounded-md border border-sync-green/30 bg-sync-green-bg px-gutter-lg py-gutter-md font-body text-body-md font-medium text-on-sync-green-bg"
             >
               {successMsg}
             </div>
           ) : null}
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor="grupo-nombre"
-              className="block text-base font-semibold text-slate-900"
+              className="font-label text-label-lg text-light-on-surface"
             >
               Nombre del grado o grupo
             </label>
@@ -101,14 +104,14 @@ export function GestorGruposPanel({
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej. 4°"
               maxLength={50}
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+              className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor="grupo-anio"
-              className="block text-base font-semibold text-slate-900"
+              className="font-label text-label-lg text-light-on-surface"
             >
               Año lectivo
             </label>
@@ -120,51 +123,53 @@ export function GestorGruposPanel({
               max={2100}
               value={anioLectivo}
               onChange={(e) => setAnioLectivo(e.target.value)}
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+              className="min-h-12 w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-gutter-lg font-mono text-body-lg text-light-on-surface focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-12 w-full rounded-xl bg-[#3B82F6] px-5 text-base font-semibold text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 disabled:cursor-not-allowed disabled:bg-blue-300"
+            className="min-h-12 w-full rounded-md bg-light-primary px-gutter-xl font-label text-label-lg text-light-on-primary shadow-sm transition-opacity duration-state-change hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? 'Guardando grupo...' : 'Guardar grupo'}
           </button>
         </form>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-slate-900">Grupos registrados</h3>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800">
+      <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:p-gutter-xl shadow-sm">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <h3 className="font-headline text-title-lg text-light-on-surface">
+            Grupos registrados
+          </h3>
+          <span className="rounded-full bg-light-surface-container px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface tabular-nums">
             {grupos.length}
           </span>
         </div>
 
         {grupos.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-base text-slate-700">
+          <p className="mt-gutter-lg rounded-md border border-dashed border-light-outline-variant bg-light-surface p-gutter-lg font-body text-body-md text-light-on-surface-variant">
             Todavía no has creado ningún grupo. Crea tu primer grupo para poder importar estudiantes y crear materias.
           </p>
         ) : (
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-gutter-lg flex flex-col gap-gutter-sm">
             {grupos.map((grupo) => {
               const totalEstudiantes = conteoEstudiantesPorGrupo[grupo.id] ?? 0;
               return (
                 <li
                   key={grupo.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface px-gutter-lg py-gutter-md"
                 >
                   <div>
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="font-headline text-title-md text-light-on-surface">
                       {grupo.nombre}
                     </p>
-                    <p className="text-sm text-slate-600">
+                    <p className="font-mono text-mono-sm text-light-on-surface-variant">
                       Año lectivo {grupo.anio_lectivo}
                     </p>
                   </div>
 
-                  <span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-slate-800 border border-slate-200">
+                  <span className="rounded-full bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface tabular-nums">
                     {totalEstudiantes}{' '}
                     {totalEstudiantes === 1 ? 'estudiante' : 'estudiantes'}
                   </span>

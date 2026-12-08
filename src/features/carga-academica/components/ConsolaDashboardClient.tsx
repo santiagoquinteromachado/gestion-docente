@@ -1,266 +1,213 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { BandejaPendientesPanel } from '@/features/observador/components/BandejaPendientesPanel';
+import type { ObservacionBandejaItem } from '@/features/observador/components/types';
+import { AulaIcon } from '@/shared/ui/AulaIcons';
+import { DocenteAvatar } from '@/shared/ui/DocenteAvatar';
+import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
+import {
+  formatearFechaAulaLegible,
+  obtenerFechaAulaHoy,
+} from '@/shared/utils/fechaAula';
 import { EstadoVacioOnboarding } from './EstadoVacioOnboarding';
-import { GestorGruposPanel } from './GestorGruposPanel';
-import { GestorMateriasPanel } from './GestorMateriasPanel';
-import { PegadoInteligenteEstudiantes } from './PegadoInteligenteEstudiantes';
 import { TarjetaCargaAcademica } from './TarjetaCargaAcademica';
-import type {
-  CargaConGrupoItem,
-  DashboardAcciones,
-  GrupoItem,
-  ResumenDashboardData,
-} from './types';
+import type { ResumenDashboardData } from './types';
 
-type TabConfiguracion = 'grupos' | 'estudiantes' | 'materias';
+function capitalizar(texto: string): string {
+  if (texto.length === 0) return texto;
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 
 type ConsolaDashboardClientProps = {
   initialResumen: ResumenDashboardData;
-  acciones: DashboardAcciones;
+  docenteEmail: string;
+  fechaOperativa?: string;
+  observacionesPendientes?: ObservacionBandejaItem[];
+  totalPendientes?: number;
 };
 
 export function ConsolaDashboardClient({
   initialResumen,
-  acciones,
+  docenteEmail,
+  fechaOperativa,
+  observacionesPendientes = [],
+  totalPendientes = 0,
 }: ConsolaDashboardClientProps) {
-  const router = useRouter();
-  const [grupos, setGrupos] = useState<GrupoItem[]>(initialResumen.grupos);
-  const [cargas, setCargas] = useState<CargaConGrupoItem[]>(
-    initialResumen.cargas,
-  );
-  const [conteoEstudiantesPorGrupo, setConteoEstudiantesPorGrupo] = useState<
-    Record<string, number>
-  >(initialResumen.conteoEstudiantesPorGrupo);
+  const cargasActivas = initialResumen.cargas.filter((c) => c.activa);
+  const cargasArchivadasCount =
+    initialResumen.cargas.length - cargasActivas.length;
+  const totalEstudiantes = Object.values(
+    initialResumen.conteoEstudiantesPorGrupo,
+  ).reduce((acc, n) => acc + n, 0);
 
-  const [tabActiva, setTabActiva] = useState<TabConfiguracion>(() => {
-    if (initialResumen.grupos.length === 0) return 'grupos';
-    const totalEstudiantes = Object.values(
-      initialResumen.conteoEstudiantesPorGrupo,
-    ).reduce((acc, n) => acc + n, 0);
-    if (totalEstudiantes === 0) return 'estudiantes';
-    return 'materias';
-  });
-
-  const cargasActivas = cargas.filter((c) => c.activa);
-  const totalEstudiantes = Object.values(conteoEstudiantesPorGrupo).reduce(
-    (acc, n) => acc + n,
-    0,
-  );
-
-  function irAConfiguracion(paso: TabConfiguracion) {
-    setTabActiva(paso);
-    if (typeof window !== 'undefined') {
-      const seccion = document.getElementById('configuracion');
-      seccion?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
-  async function handleCrearGrupo(input: {
-    nombre: string;
-    anio_lectivo: number;
-  }) {
-    const res = await acciones.crearGrupo(input);
-    if (res.ok) {
-      setGrupos((prev) => [res.data, ...prev]);
-      setConteoEstudiantesPorGrupo((prev) => ({
-        ...prev,
-        [res.data.id]: prev[res.data.id] ?? 0,
-      }));
-      router.refresh();
-    }
-    return res;
-  }
-
-  async function handleCrearCarga(input: {
-    grupo_id: string;
-    materia: string;
-    color_hex: string;
-  }) {
-    const res = await acciones.crearCarga(input);
-    if (res.ok) {
-      const grupoRelacionado = grupos.find((g) => g.id === res.data.grupo_id);
-      const nuevaCarga: CargaConGrupoItem = {
-        ...res.data,
-        grupo: grupoRelacionado
-          ? {
-              id: grupoRelacionado.id,
-              nombre: grupoRelacionado.nombre,
-              anio_lectivo: grupoRelacionado.anio_lectivo,
-            }
-          : null,
-      };
-      setCargas((prev) => [...prev, nuevaCarga]);
-      router.refresh();
-    }
-    return res;
-  }
-
-  async function handleCambiarEstadoCarga(input: {
-    id: string;
-    activa: boolean;
-  }) {
-    const res = await acciones.cambiarEstadoCarga(input);
-    if (res.ok) {
-      setCargas((prev) =>
-        prev.map((item) =>
-          item.id === res.data.id ? { ...item, activa: res.data.activa } : item,
-        ),
-      );
-      router.refresh();
-    }
-    return res;
-  }
-
-  async function handleImportarEstudiantes(input: {
-    grupo_id: string;
-    estudiantes: { numero_lista: number; nombre_completo: string }[];
-  }) {
-    const res = await acciones.importarEstudiantes(input);
-    if (res.ok) {
-      const listaActual = await acciones.obtenerEstudiantesGrupo(input.grupo_id);
-      setConteoEstudiantesPorGrupo((prev) => ({
-        ...prev,
-        [input.grupo_id]: listaActual.ok
-          ? listaActual.data.length
-          : Math.max(prev[input.grupo_id] ?? 0, res.data.length),
-      }));
-      router.refresh();
-    }
-    return res;
-  }
+  const fechaHoy = fechaOperativa ?? obtenerFechaAulaHoy();
+  const fechaLegible = capitalizar(formatearFechaAulaLegible(fechaHoy));
+  const hayPendientes = totalPendientes > 0;
+  const textoPendientesMovil = hayPendientes
+    ? `${totalPendientes} ${
+        totalPendientes === 1
+          ? 'pendiente de formalizar'
+          : 'pendientes de formalizar'
+      }`
+    : 'Bandeja de pendientes al día';
 
   return (
-    <div className="space-y-10">
-      <section id="materias" aria-labelledby="titulo-materias" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1
-              id="titulo-materias"
-              className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
-            >
-              Mis materias activas
-            </h1>
-            <p className="mt-1 text-base text-slate-600">
-              Identifica cada grupo por su color y etiqueta para trabajar en el aula sin distracciones.
+    <div className="flex-1 min-w-0 lg:flex lg:items-stretch">
+      <main className="flex-1 min-w-0 px-page-margin md:px-gutter-xl pt-gutter-xl pb-24 md:pb-section flex flex-col gap-section max-w-[480px] md:max-w-4xl lg:max-w-none mx-auto w-full">
+        {/* Cabecera móvil */}
+        <header className="flex md:hidden items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <p className="font-label text-label-sm text-light-on-surface-variant truncate">
+              {fechaLegible}
             </p>
+            <h1 className="font-headline text-display-md-mobile text-light-on-surface">
+              Hola, Profe
+            </h1>
           </div>
-        </div>
 
-        {cargasActivas.length === 0 ? (
-          <EstadoVacioOnboarding
-            tieneGrupos={grupos.length > 0}
-            tieneEstudiantes={totalEstudiantes > 0}
-            onIrAConfiguracion={irAConfiguracion}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cargasActivas.map((carga) => (
-              <TarjetaCargaAcademica
-                key={carga.id}
-                carga={carga}
-                cantidadEstudiantes={
-                  conteoEstudiantesPorGrupo[carga.grupo_id] ?? 0
-                }
-              />
-            ))}
+          <div className="flex items-center gap-gutter-sm shrink-0">
+            <SyncStatusBadge />
+            <Link
+              href="/cuenta"
+              aria-label="Ir a Cuenta"
+              className="rounded-full"
+            >
+              <DocenteAvatar email={docenteEmail} className="w-10 h-10 text-label-sm" />
+            </Link>
           </div>
+        </header>
+
+        {/* Cabecera escritorio */}
+        <header className="hidden md:flex items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <p className="font-label text-label-sm text-light-on-surface-variant">
+              {fechaLegible}
+            </p>
+            <h1 className="font-headline text-display-md text-light-on-surface">
+              Hola, Profe
+            </h1>
+          </div>
+
+          <SyncStatusBadge />
+        </header>
+
+        {/* Acceso directo móvil/tablet a Bandeja de pendientes */}
+        <section aria-label="Acceso a bandeja de pendientes" className="lg:hidden">
+          <Link
+            href="/pendientes"
+            className={`min-h-12 rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-md transition-colors duration-state-change ${
+              hayPendientes
+                ? 'border-pending-amber/40 bg-pending-amber-bg text-on-pending-amber-bg hover:opacity-95'
+                : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container'
+            }`}
+          >
+            <div className="flex items-center gap-gutter-md min-w-0">
+              <span
+                className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
+                  hayPendientes
+                    ? 'bg-light-surface-container-low text-on-pending-amber-bg'
+                    : 'bg-sync-green-bg text-on-sync-green-bg'
+                }`}
+              >
+                <AulaIcon
+                  name={hayPendientes ? 'inbox' : 'check_circle'}
+                  className="w-5 h-5"
+                />
+              </span>
+              <div className="min-w-0">
+                <p className="font-headline text-title-md truncate">
+                  {textoPendientesMovil}
+                </p>
+                <p className="font-body text-body-md opacity-85 truncate">
+                  {hayPendientes
+                    ? 'Toca para revisar y formalizar observaciones de aula'
+                    : 'Consulta tus observaciones formalizadas'}
+                </p>
+              </div>
+            </div>
+
+            <span className="font-label text-label-lg shrink-0">
+              Abrir
+            </span>
+          </Link>
+        </section>
+
+        {/* Cuadrícula 2x2 de materias activas */}
+        <section aria-labelledby="grupos-heading" className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2
+              id="grupos-heading"
+              className="font-headline text-title-md text-light-on-surface"
+            >
+              <span className="md:hidden">Tus grupos de hoy</span>
+              <span className="hidden md:inline">Tus grupos</span>
+            </h2>
+            <span className="font-label text-label-sm text-light-on-surface-variant text-right">
+              Toca para pasar lista
+            </span>
+          </div>
+
+          {cargasActivas.length === 0 ? (
+            <EstadoVacioOnboarding
+              tieneGrupos={initialResumen.grupos.length > 0}
+              tieneEstudiantes={totalEstudiantes > 0}
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-gutter-md items-stretch">
+              {cargasActivas.map((carga) => (
+                <TarjetaCargaAcademica
+                  key={carga.id}
+                  carga={carga}
+                  cantidadEstudiantes={
+                    initialResumen.conteoEstudiantesPorGrupo[carga.grupo_id] ?? 0
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Acceso limpio a Gestión */}
+        {cargasActivas.length > 0 && (
+          <section className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+            <div className="flex items-center gap-gutter-md min-w-0">
+              <span className="w-10 h-10 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <AulaIcon name="layers" className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-headline text-title-md text-light-on-surface">
+                  Organización del aula
+                </h3>
+                <p className="font-body text-body-md text-light-on-surface-variant tabular-nums">
+                  {initialResumen.grupos.length} grupos · {totalEstudiantes}{' '}
+                  estudiantes
+                  {cargasArchivadasCount > 0
+                    ? ` · ${cargasArchivadasCount} archivadas`
+                    : ''}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/gestion"
+              className="min-h-12 inline-flex items-center justify-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface px-gutter-lg font-label text-label-lg text-light-primary transition-colors duration-state-change hover:bg-light-surface-container"
+            >
+              <span>Gestionar grupos y listas</span>
+            </Link>
+          </section>
         )}
-      </section>
+      </main>
 
-      <section
-        id="configuracion"
-        aria-labelledby="titulo-configuracion"
-        className="space-y-5 border-t border-slate-200 pt-8"
+      <aside
+        aria-label="Bandeja de pendientes en escritorio"
+        className="hidden lg:flex lg:flex-col w-[360px] xl:w-[400px] shrink-0 border-l border-light-outline-variant bg-light-surface-container-low p-gutter-xl"
       >
-        <div className="space-y-1">
-          <h2
-            id="titulo-configuracion"
-            className="text-2xl font-bold tracking-tight text-slate-900"
-          >
-            Organización del aula
-          </h2>
-          <p className="text-base text-slate-600">
-            Administra tus grupos, pega las listas desde Excel o Word y organiza tus materias activas o archivadas.
-          </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Secciones de configuración"
-          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tabActiva === 'grupos'}
-            onClick={() => setTabActiva('grupos')}
-            className={`min-h-12 rounded-xl border px-4 text-base font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
-              tabActiva === 'grupos'
-                ? 'border-[#3B82F6] bg-[#3B82F6] text-white'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            1. Grupos ({grupos.length})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tabActiva === 'estudiantes'}
-            onClick={() => setTabActiva('estudiantes')}
-            className={`min-h-12 rounded-xl border px-4 text-base font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
-              tabActiva === 'estudiantes'
-                ? 'border-[#3B82F6] bg-[#3B82F6] text-white'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            2. Pegar estudiantes ({totalEstudiantes})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tabActiva === 'materias'}
-            onClick={() => setTabActiva('materias')}
-            className={`min-h-12 rounded-xl border px-4 text-base font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
-              tabActiva === 'materias'
-                ? 'border-[#3B82F6] bg-[#3B82F6] text-white'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            3. Materias ({cargas.length})
-          </button>
-        </div>
-
-        <div>
-          {tabActiva === 'grupos' ? (
-            <GestorGruposPanel
-              grupos={grupos}
-              conteoEstudiantesPorGrupo={conteoEstudiantesPorGrupo}
-              onCrearGrupo={handleCrearGrupo}
-            />
-          ) : null}
-
-          {tabActiva === 'estudiantes' ? (
-            <PegadoInteligenteEstudiantes
-              grupos={grupos}
-              onImportarEstudiantes={handleImportarEstudiantes}
-              onObtenerEstudiantesGrupo={acciones.obtenerEstudiantesGrupo}
-            />
-          ) : null}
-
-          {tabActiva === 'materias' ? (
-            <GestorMateriasPanel
-              grupos={grupos}
-              cargas={cargas}
-              onCrearCarga={handleCrearCarga}
-              onCambiarEstadoCarga={handleCambiarEstadoCarga}
-            />
-          ) : null}
-        </div>
-      </section>
+        <BandejaPendientesPanel
+          observaciones={observacionesPendientes}
+          totalPendientes={totalPendientes}
+        />
+      </aside>
     </div>
   );
 }

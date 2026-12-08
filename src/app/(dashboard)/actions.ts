@@ -15,26 +15,10 @@ import {
 import { GrupoSchema } from '@/features/carga-academica/schemas/grupo.schema';
 import { ImportarEstudiantesPayloadSchema } from '@/features/carga-academica/schemas/importar-estudiantes.schema';
 import { createCargaAcademicaService } from '@/features/carga-academica/services/carga-academica.service';
+import { toSafeUserMessage } from '@/shared/errors/DomainError';
 import { createClient } from '@/shared/supabase/server';
 
 const GrupoIdSchema = z.uuid('El identificador del grupo no es válido.');
-
-function formatearError(error: unknown, fallback: string): string {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === '23505'
-  ) {
-    return 'Ya existe un registro igual en tu cuenta.';
-  }
-
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-
-  return fallback;
-}
 
 async function getServicioAutenticado() {
   const supabase = await createClient();
@@ -73,11 +57,13 @@ export async function crearGrupoAction(
   try {
     const grupo = await servicio.crearGrupo(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: grupo };
   } catch (error) {
     return {
       ok: false,
-      error: formatearError(
+      error: toSafeUserMessage(
         error,
         'No fue posible crear el grupo. Intenta de nuevo.',
       ),
@@ -108,11 +94,13 @@ export async function crearCargaAction(
   try {
     const carga = await servicio.crearCargaAcademica(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: carga };
   } catch (error) {
     return {
       ok: false,
-      error: formatearError(
+      error: toSafeUserMessage(
         error,
         'No fue posible crear la materia. Intenta de nuevo.',
       ),
@@ -144,11 +132,13 @@ export async function cambiarEstadoCargaAction(
   try {
     const carga = await servicio.cambiarEstadoCarga(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: carga };
   } catch (error) {
     return {
       ok: false,
-      error: formatearError(
+      error: toSafeUserMessage(
         error,
         'No fue posible actualizar el estado de la materia.',
       ),
@@ -180,11 +170,13 @@ export async function importarEstudiantesAction(
   try {
     const estudiantes = await servicio.importarEstudiantes(parsed.data);
     revalidatePath('/');
+    revalidatePath('/gestion');
+    revalidatePath('/cuenta');
     return { ok: true, data: estudiantes };
   } catch (error) {
     return {
       ok: false,
-      error: formatearError(
+      error: toSafeUserMessage(
         error,
         'No fue posible importar la lista de estudiantes.',
       ),
@@ -219,7 +211,7 @@ export async function obtenerEstudiantesGrupoAction(
   } catch (error) {
     return {
       ok: false,
-      error: formatearError(
+      error: toSafeUserMessage(
         error,
         'No fue posible consultar los estudiantes del grupo.',
       ),

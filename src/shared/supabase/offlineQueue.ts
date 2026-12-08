@@ -36,6 +36,10 @@ const VALID_OPS: ReadonlySet<string> = new Set(['upsert', 'insert', 'update']);
 
 type MutationResponse = PromiseLike<{ error: { message: string } | null }>;
 
+interface UpdateFilterBuilder extends MutationResponse {
+  eq?: (column: 'docente_id', value: string) => MutationResponse;
+}
+
 interface TableMutator<TTable extends QueueTable> {
   upsert(
     values: TablesInsert<TTable>,
@@ -43,9 +47,16 @@ interface TableMutator<TTable extends QueueTable> {
   ): MutationResponse;
   insert(values: TablesInsert<TTable>): MutationResponse;
   update(values: TablesUpdate<TTable>): {
-    eq(column: 'id', value: string): MutationResponse;
+    eq(column: 'id', value: string): UpdateFilterBuilder;
   };
 }
+
+type AuthWithGetUser = {
+  getUser?: () => Promise<{
+    data: { user: { id: string } | null };
+    error: { message: string } | null;
+  }>;
+};
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined';
@@ -82,36 +93,57 @@ function generateOpId(): string {
 async function runTableMutation<TTable extends QueueTable>(
   tableClient: TableMutator<TTable>,
   item: QueueOp,
+  docenteId: string,
 ): Promise<boolean> {
+  if (docenteId.trim().length === 0) {
+    return false;
+  }
+
   if (item.op === 'upsert') {
+    const payload = { ...item.payload, docente_id: docenteId };
     const { error } = await tableClient.upsert(
-      item.payload as TablesInsert<TTable>,
+      payload as TablesInsert<TTable>,
       item.onConflict ? { onConflict: item.onConflict } : undefined,
     );
     return error === null;
   }
 
   if (item.op === 'insert') {
+    const payload = { ...item.payload, docente_id: docenteId };
     const { error } = await tableClient.insert(
-      item.payload as TablesInsert<TTable>,
+      payload as TablesInsert<TTable>,
     );
     return error === null;
   }
 
-  const { id, ...updateFields } = item.payload;
+  const { id, ...rawFields } = item.payload;
   if (typeof id !== 'string' || id.trim().length === 0) {
     return false;
   }
 
-  const { error } = await tableClient
-    .update(updateFields as TablesUpdate<TTable>)
+  const cleanFields: Record<string, unknown> = { ...rawFields };
+  delete cleanFields.id;
+  delete cleanFields.docente_id;
+  if (item.table === 'asistencias' && cleanFields.updated_at === undefined) {
+    cleanFields.updated_at = new Date().toISOString();
+  }
+
+  const afterIdFilter = tableClient
+    .update(cleanFields as TablesUpdate<TTable>)
     .eq('id', id);
-  return error === null;
+
+  if (typeof afterIdFilter.eq !== 'function') {
+    return false;
+  }
+
+  const response = await afterIdFilter.eq('docente_id', docenteId);
+  return response.error === null;
 }
 
 async function executeQueueOp(
   supabase: SupabaseClient<Database>,
   item: QueueOp,
+  docenteId: string,
 ): Promise<boolean> {
   try {
     switch (item.table) {
@@ -119,16 +151,19 @@ async function executeQueueOp(
         return await runTableMutation<'asistencias'>(
           supabase.from('asistencias'),
           item,
+          docenteId,
         );
       case 'observaciones':
         return await runTableMutation<'observaciones'>(
           supabase.from('observaciones'),
           item,
+          docenteId,
         );
       case 'planeaciones':
         return await runTableMutation<'planeaciones'>(
           supabase.from('planeaciones'),
           item,
+          docenteId,
         );
     }
   } catch {
@@ -216,8 +251,35 @@ export function createOfflineQueue(
 
       try {
         const supabase = resolveClient();
+        const maybeAuth = (supabase as { auth?: AuthWithGetUser }).auth;
+
+        if (!maybeAuth || typeof maybeAuth.getUser !== 'function') {
+          return { ok: 0, failed: snapshot.length };
+        }
+
+        let docenteId = '';
+        try {
+          const {
+            data: { user },
+            error,
+          } = await maybeAuth.getUser();
+
+          if (
+            error ||
+            !user ||
+            typeof user.id !== 'string' ||
+            user.id.trim().length === 0
+          ) {
+            return { ok: 0, failed: snapshot.length };
+          }
+
+          docenteId = user.id;
+        } catch {
+          return { ok: 0, failed: snapshot.length };
+        }
+
         for (const item of snapshot) {
-          const success = await executeQueueOp(supabase, item);
+          const success = await executeQueueOp(supabase, item, docenteId);
           if (success) {
             ok += 1;
             succeededIds.add(item.id);

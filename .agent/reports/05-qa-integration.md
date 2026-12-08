@@ -1,103 +1,164 @@
-# REPORT — Agente 05: QA e Integración (Sprint S1)
+# REPORT — Agente 05: QA e Integración (Sprint S5)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S1
+- Sprint: S5 — Asistente IA con Gemini (Human-in-the-Loop y protección PII de menores) en `/planeacion` y `/pendientes`, más ajuste de tope a `4 MB` en guías privadas
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `.agent/reports/05-qa-integration.md` | creado | Informe final de QA e integración del Sprint S1: resultados reales de comandos, matriz Vertical Slice y Gates 1–4, Checks Humanos y propuesta de Conventional Commit. |
+| `.agent/reports/05-qa-integration.md` | modificado | Informe final de QA e integración del Sprint S5: resumen de integración de los agentes 01–04, salidas y conteos reales observados de los 4 comandos técnicos, barrido de cumplimiento S5 (seguridad, PII de menores, Human-in-the-Loop, tope Vercel `4 MB`, estética AulaClara), Checks Humanos y propuesta de Conventional Commit. |
 
-## Comandos ejecutados
-| Comando | Resultado | Evidencia |
+## Resumen de integración (Agentes 01 a 04)
+- **Agente 01 (`01-backend`)**: Creó el módulo compartido de IA en `src/shared/ai/` sin dependencias externas nuevas (`sanitizarPiiEstudiante.ts` y `geminiClient.ts` solo servidor con guarda `typeof window !== 'undefined'`, `fetch` nativo, header `x-goog-api-key`, `AbortSignal.timeout(15000)`, validación Zod y mapeo a `DomainError`). Actualizó `src/features/planeacion/` (`planeacion.schema.ts`, `guiasStorage.ts`, `planeacion.service.ts`) con `MAX_TAMANO_GUIA_BYTES = 4 * 1024 * 1024` (`4 MB`), campo opcional `justificacion_ia` (máx. 2500 caracteres) y `generarJustificacionIa` con `.eq('docente_id', docenteId)` sin persistir automáticamente. Amplió `src/features/observador/` (`observacion.schema.ts`, `observador.repository.ts`, `observador.service.ts`) con `SugerirDetalleFormalIaSchema`, `findByIdConContexto` y `sugerirDetalleFormalConIa` aplicando `sanitizarPiiEstudiante` antes de consultar a Gemini y respetando Human-in-the-Loop estricto.
+- **Agente 02 (`02-frontend`)**: Ajustó el mensaje de rechazo a `4 MB` en `src/app/api/planeacion/guias/route.ts` y `TarjetaPlaneacion.tsx`; creó `src/shared/ui/useEstadoConexion.ts` (hook `'use client'` SSR-safe sin imports de Supabase) y añadió el icono `'sparkles'` en `src/shared/ui/AulaIcons.tsx`. Conectó las Server Actions `generarJustificacionIaAction` (`src/app/(dashboard)/planeacion/actions.ts`, `PlaneacionBridge.tsx`, `page.tsx`) y `sugerirDetalleFormalIaAction` (`src/app/(dashboard)/pendientes/actions.ts`, `page.tsx`), ambas protegidas con `safeParse`, `supabase.auth.getUser()` y `toSafeUserMessage`. Integró los asistentes opcionales en `FormularioPlaneacionModal.tsx` y `BandejaRevisionPcView.tsx` con deshabilitación offline, ergonomía táctil (`min-h-12` / `min-h-[44px]`), modo claro exclusivo AulaClara y flujo Human-in-the-Loop sin guardado automático.
+- **Agente 03 (`03-security`)**: Auditó confidencialidad de `GEMINI_API_KEY`, aislamiento servidor, redacción PII de menores en `observador`, flujo Human-in-the-Loop, defensa en profundidad (`auth.getUser()` + `.eq('docente_id', docenteId)`), consistencia del tope `4 MB` e integridad de `supabase/schema.sql`, `supabase/storage_policies.sql`, `next.config.ts` y `package.json`. Cerró `.agent/reports/03-security.md` con **`0` hallazgos de severidad ALTA, `0` MEDIA y `0` BAJA**.
+- **Agente 04 (`04-testing`)**: Actualizó `src/features/planeacion/services/guiasStorage.test.ts` al límite de `4 MB` (`4 * 1024 * 1024`) manteniendo sus `10` pruebas y añadió `4` nuevas suites S5 sin llamadas reales a red (`sanitizarPiiEstudiante.test.ts`: `6` tests; `geminiClient.test.ts`: `7` tests; `planeacion-ia.test.ts`: `5` tests; `observador-ia.test.ts`: `3` tests), sumando `21` pruebas nuevas sobre las `177` previas para un total de `20` archivos y `198` tests en verde.
+
+## Comandos ejecutados (Suite de verificación técnica)
+| Comando | Resultado | Evidencia observada |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | Exit code `0` (`EXIT:0`). 0 errores de compilación TypeScript en modo estricto. |
-| `npm run lint` | ✅ | Exit code `0` (`EXIT:0`). `> gestion-docente@0.1.0 lint` / `> eslint`, 0 errores. |
-| `npx vitest run` | ✅ | Exit code `0` (`EXIT:0`). `Test Files  4 passed (4)`, `Tests  65 passed (65)` en `7.16s`. |
-| `npm run build` | ✅ | Exit code `0` (`EXIT:0`). Next.js `16.5.0 (Turbopack)` compilado (`8.7s`), TypeScript OK (`15.4s`), 5/5 páginas generadas (`◐ /`, `○ /_not-found`, `○ /login`, `ƒ Proxy (Middleware)`). |
-| Verificación de carpetas prohibidas en raíz (`Test-Path`) | ✅ | `app : False`, `components : False`, `hooks : False`, `services : False`, `types : False`. |
-| Verificación de existencia de artefactos Gates 1–4 (`Test-Path`) | ✅ | Todos los archivos clave de Gates 1–4 existen (`True`) y los 7 archivos de `src/features/carga-academica/components/` están presentes. |
-| Aislamiento UI (`src/features/*/components/` y `src/shared/ui/`) | ✅ | `Files checked: 9` — `OK: 0 supabase imports in components/ and shared/ui/`. |
-| Auditoría rápida de secretos/auth en `src/` (`Select-String`) | ✅ | `OK: 0 hits for SERVICE_ROLE, sb_secret_, getSession(`. |
+| `npx tsc --noEmit` | ✅ | Exit code `0` (`EXIT:0`). `0` errores de TypeScript en modo estricto. |
+| `npm run lint` | ✅ | Exit code `0` (`EXIT:0`). `> gestion-docente@0.1.0 lint` / `> eslint`, `0` errores ni advertencias. |
+| `npx vitest run` | ✅ | Exit code `0` (`EXIT:0`). `Test Files  20 passed (20)`, `Tests  198 passed (198)` en `27.47s` (`0` fallos, `0` omitidas). |
+| `npm run build` | ✅ | Exit code `0` (`EXIT:0`, ejecutado con `BypassSandbox: false`). Next.js `16.5.0 (Turbopack)` compilado en `10.3s`, TypeScript en `10.6s`, `11/11` páginas/rutas generadas en `565ms`. |
 
 ### Salidas reales relevantes
 
-#### `npx vitest run`
+#### `npx tsc --noEmit`
 ```text
- RUN  v5.1.2 C:/proyectos/gestion-docente
-
- ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 53ms
- ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 33ms
- ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 34ms
- ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 31ms
-
- Test Files  4 passed (4)
-      Tests  65 passed (65)
-   Start at  08:48:30
-   Duration  7.16s (import 89%, transform 4%, tests 4%, worker 2%)
+EXIT:0
 ```
 
-#### `npm run build`
+#### `npm run lint`
 ```text
-▲ Next.js 16.5.0 (Turbopack)
-- Environments: .env.local
-✓ Running next.config.ts took 185ms
-- Cache Components enabled
-- Partial Prefetching enabled
-
-✓ Compiled successfully in 8.7s
-  Running TypeScript ...
-  Finished TypeScript in 15.4s ...
-  Collecting page data using 1 worker ...
-  Generating static pages using 1 worker (5/5) in 868ms
-  Finalizing page optimization ...
-
-Route (app)
-┌ ◐ /
-├ ○ /_not-found
-└ ○ /login
-
-ƒ Proxy (Middleware)
+> gestion-docente@0.1.0 lint
+> eslint
 
 EXIT:0
 ```
 
-## Matriz de verificación S1 (Vertical Slice + Gates 1–4)
-| Criterio / Gate | Estado | Evidencia verificada |
-|---|---|---|
-| **Arquitectura Vertical Slice (Raíz)** | ✅ | Cero carpetas globales prohibidas (`app/`, `components/`, `hooks/`, `services/`, `types/` todas en `False`). Código contenido en `src/`. |
-| **Aislamiento UI vs Supabase** | ✅ | 0 imports de `supabase` en los 9 archivos dentro de `src/features/*/components/` y `src/shared/ui/`. |
-| **Gate 1 — Backend (`01-backend`)** | ✅ | `src/shared/supabase/types.ts`, `src/shared/supabase/offlineQueue.ts` (protección SSR), `src/features/auth/schemas/login.schema.ts`, `src/features/carga-academica/{schemas,repositories,services}/` presentes y compilando (`tsc --noEmit` exit `0`). Reporte `.agent/reports/01-backend.md` completo. |
-| **Gate 2 — Frontend / PWA (`02-frontend`)** | ✅ | `public/manifest.json`, `public/sw.js`, `src/app/(auth)/login/page.tsx`, `src/app/(dashboard)/layout.tsx` (con `src/shared/ui/SyncStatusBadge.tsx`), `src/app/(dashboard)/page.tsx` y 7 archivos en `src/features/carga-academica/components/` presentes; `npm run build` en verde (`EXIT:0`). Reporte `.agent/reports/02-frontend.md` completo. |
-| **Gate 3 — Security / RLS (`03-security`)** | ✅ | `0` usos de `SERVICE_ROLE`, `sb_secret_` y `getSession(` en `src/`; `src/middleware.ts` valida sesión con `supabase.auth.getUser()` (`L30-L32`) y excluye `manifest.json`/`sw.js` (`L52-L56`); `src/app/(dashboard)/LogoutButton.tsx` ejecuta `offlineQueue.clear()` y limpia claves `gd_*` antes de `signOutAction()`. `.agent/reports/03-security.md` registra **0 hallazgos de severidad ALTA** (1 hallazgo `BAJA` no bloqueante). |
-| **Gate 4 — Testing (`04-testing`)** | ✅ | `vitest.config.ts` con alias `@` → `./src` y 4 suites (`login.schema.test.ts`, `carga-academica.schemas.test.ts`, `parseEstudiantesPegados.test.ts`, `offlineQueue.test.ts`) pasando `65/65` tests en `npx vitest run`. Reporte `.agent/reports/04-testing.md` completo. |
+#### `npx vitest run`
+```text
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 
-## Checks del Gate 5
-- [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` y `npm run build` pasan en verde (`EXIT:0` en los 4 comandos).
-- [x] Cumplimiento de Vertical Slice y existencia de artefactos de Gates 1–4 verificados.
-- [x] `.agent/reports/03-security.md` confirmado con **0 hallazgos de severidad ALTA**.
-- [x] `.agent/reports/05-qa-integration.md` incluye Checks Humanos y propuesta exacta de Conventional Commit.
+ RUN  v5.1.2 C:/proyectos/gestion-docente
+
+ ✓ src/features/planeacion/services/planeacion.service.test.ts (15 tests) 54ms
+ ✓ src/features/auditoria/services/auditoria.service.test.ts (8 tests) 91ms
+ ✓ src/shared/supabase/offlineQueue.s2.test.ts (4 tests) 107ms
+ ✓ src/shared/ai/geminiClient.test.ts (7 tests) 86ms
+ ✓ src/features/planeacion/services/guiasStorage.test.ts (10 tests) 69ms
+ ✓ src/shared/utils/fechaAula.test.ts (8 tests) 54ms
+ ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 49ms
+ ✓ src/features/asistencia/services/asistencia.service.test.ts (11 tests) 45ms
+ ✓ src/features/observador/services/observador-ia.test.ts (3 tests) 31ms
+ ✓ src/features/observador/services/observador-bandeja.test.ts (12 tests) 35ms
+ ✓ src/features/planeacion/services/planeacion-ia.test.ts (5 tests) 36ms
+ ✓ src/features/observador/services/observador.service.test.ts (5 tests) 33ms
+ ✓ src/features/observador/schemas/observacion.schema.test.ts (11 tests) 27ms
+ ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 28ms
+ ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 31ms
+ ✓ src/shared/ai/sanitizarPiiEstudiante.test.ts (6 tests) 48ms
+ ✓ src/shared/supabase/offlineQueue.s3.test.ts (8 tests) 27ms
+ ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 26ms
+ ✓ src/features/auditoria/services/csvExport.test.ts (8 tests) 19ms
+ ✓ src/shared/errors/DomainError.test.ts (12 tests) 14ms
+
+ Test Files  20 passed (20)
+      Tests  198 passed (198)
+   Start at  12:06:39
+   Duration  27.47s (import 87%, tests 6%, transform 4%, worker 3%)
+
+     Import  50 modules were evaluated 71 times · 12.65s total, 87% of tracked time
+             ~3.74s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
+
+EXIT:0
+```
+
+#### `npm run build`
+```text
+> gestion-docente@0.1.0 build
+> next build
+
+▲ Next.js 16.5.0 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 157ms
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 10.3s
+  Running TypeScript ...
+  Finished TypeScript in 10.6s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/11) ...
+  Generating static pages using 1 worker (2/11) 
+  Generating static pages using 1 worker (5/11) 
+  Generating static pages using 1 worker (8/11) 
+✓ Generating static pages using 1 worker (11/11) in 565ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/planeacion/guias
+├ ƒ /auditoria
+├ ƒ /clase/[asignacionId]
+├ ƒ /cuenta
+├ ƒ /gestion
+├ ○ /login
+├ ƒ /pendientes
+└ ƒ /planeacion
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+EXIT:0
+```
+
+## Verificación de seguridad, PII de menores, Human-in-the-Loop, tope `4 MB` y estética AulaClara (Barrido S5)
+| Regla verificada | Método / Alcance | Resultado |
+|---|---|---|
+| Ubicación exclusiva de `GEMINI_API_KEY` | `Select-String -Pattern "GEMINI_API_KEY"` en `src/` excluyendo `*.test.ts` (en `geminiClient.test.ts` hay 6 referencias de mock/limpieza en pruebas) | ✅ Única coincidencia en producción: `src/shared/ai/geminiClient.ts:68` |
+| Patrones prohibidos en producción (`NEXT_PUBLIC_GEMINI`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()`, `toISOString().slice(0, 10)`, `dark:`, `--color-dark-`, `@custom-variant dark`, `.env.local`, `'5 MB'` / `5\s*MB`) | `Select-String` en `src/` excluyendo `*.test.ts` | ✅ `0` coincidencias en producción |
+| Aislamiento UI sin Supabase (`@/shared/supabase` o `@supabase/`) en componentes `'use client'` S5 | `Select-String` sobre `src/shared/ui/useEstadoConexion.ts`, `src/features/planeacion/components/*`, `src/features/observador/components/*` y `src/app/(dashboard)/planeacion/PlaneacionBridge.tsx` filtrados por `'use client'` | ✅ `0` imports de Supabase |
+| Aislamiento de `geminiClient` en componentes `'use client'` | `Select-String -Pattern "geminiClient"` sobre todos los archivos `'use client'` en `src/` | ✅ `0` imports de `geminiClient` |
+| Privacidad PII de menores y Human-in-the-Loop estricto | Auditoría + suites `sanitizarPiiEstudiante.test.ts`, `observador-ia.test.ts`, `planeacion-ia.test.ts` y revisión de `.agent/reports/03-security.md` | ✅ `sanitizarPiiEstudiante` redacta correos, documentos, teléfonos y nombres/alias manteniendo fechas `YYYY-MM-DD`; ni `generarJustificacionIa` ni `sugerirDetalleFormalConIa` escriben en BD ni marcan `revisada_en_pc = true` |
+| Consistencia del tope Vercel `4 MB` | Verificación en `planeacion.schema.ts`, `guiasStorage.ts`, `planeacion.service.ts`, `api/planeacion/guias/route.ts`, `TarjetaPlaneacion.tsx` y `guiasStorage.test.ts` | ✅ `4 * 1024 * 1024` (`4 MB`) consistente; `0` menciones a `5 MB` en producción |
+| Integridad de archivos protegidos y estructura Vertical Slice | `git status --short -- supabase/schema.sql supabase/storage_policies.sql next.config.ts package.json`, `Test-Path` de `27` archivos clave S5 y verificación de carpetas raíz prohibidas (`app/`, `components/`, `hooks/`, `services/`, `types/`) | ✅ `0` cambios en archivos protegidos, `27/27` archivos S5 presentes (`MISSING_COUNT: 0`), `0` carpetas raíz prohibidas |
+| Cierre de auditoría de seguridad | Lectura directa de `.agent/reports/03-security.md` | ✅ `0` hallazgos ALTA, `0` MEDIA, `0` BAJA |
 
 ## Blockers / Hallazgos
-- **Ningún blocker para el cierre de S1.**
-- Observaciones informativas no bloqueantes detectadas en consola durante las pruebas:
-  1. `npm run build` emite advertencia de deprecación de Next.js 16.5.0 indicando que la convención `middleware` puede migrarse a `proxy` en el futuro.
-  2. `npx vitest run` emite advertencia informativa de Vite por sintaxis ESM en `vitest.config.ts` al cargarse bajo CommonJS (`configLoader: 'native'`).
-  3. `.agent/reports/03-security.md` documenta 1 hallazgo de severidad **BAJA** (defensa en profundidad opcional para encadenar `.eq('docente_id', docenteId)` en consultas de repositorio ya protegidas por RLS y validaciones en `carga-academica.service.ts`).
+- **Ningún blocker para el cierre del Sprint S5.**
+- Advertencias informativas no bloqueantes heredadas de la configuración base del repositorio:
+  1. `npm run build` muestra la advertencia de Next.js 16.5.0 sobre la convención `middleware` frente a `proxy`.
+  2. `npx vitest run` muestra la advertencia de Vite sobre sintaxis ESM en `vitest.config.ts` (`configLoader: 'native'`).
 
-## Checks Humanos (Validación del usuario para cerrar S1)
-Antes de dar por cerrado el Sprint S1 y avanzar a S2, el usuario debe validar manualmente en navegador/celular:
-- [ ] Iniciar sesión con usuario de prueba en `http://localhost:3000/login`
-- [ ] Crear grupos `4°` y `5°`, pegar lista real de estudiantes y crear materias con colores distintos
-- [ ] Instalar la PWA en el celular de la docente y validar legibilidad/tamaño de botones
-- [ ] Ejecutar `git diff` y `git commit` manualmente antes de cambiar `Sprint activo` a `S2`
+## Checks Humanos (Validación manual del usuario para cerrar S5)
+- [ ] **Configuración de `GEMINI_API_KEY` en `.env.local` y Vercel:** Agregar `GEMINI_API_KEY` como variable de servidor (sin prefijo `NEXT_PUBLIC_`) en `.env.local` y en Project Settings → Environment Variables de Vercel, y reiniciar el servidor de desarrollo o desplegar.
+- [ ] **Asistente IA y persistencia de `justificacion_ia` en `/planeacion`:** Abrir el modal de planeación, ingresar un tema (`>= 3` caracteres), pulsar `"Generar justificación con IA"`, confirmar que rellena únicamente el `textarea` editable sin guardar ni cerrar el modal, editar manualmente el texto, guardar la planeación y verificar que `justificacion_ia` se visualiza en `TarjetaPlaneacion` y persiste tras recargar la página.
+- [ ] **Rechazo del nuevo tope Vercel `4 MB` en `/planeacion`:** Intentar subir una guía PDF o imagen de tamaño `> 4 MB` (ej. `4.5 MB`) y confirmar rechazo limpio en UI/API indicando el límite de `4 MB` (previniendo `413 Content Too Large` en Vercel), así como subida exitosa de un archivo `<= 4 MB`.
+- [ ] **Asistente IA con Human-in-the-Loop y privacidad PII en `/pendientes`:** Seleccionar una observación con nombre propio del estudiante, teléfono o correo de prueba en `nota_rapida`, pulsar `"Mejorar redacción con IA"`, confirmar que la sugerencia redactada no expone datos personales del menor, que aparece el aviso de revisión docente obligatoria y que la observación **no** se guarda automáticamente (`revisada_en_pc` permanece `false`) hasta editar y confirmar manualmente.
+- [ ] **Comportamiento en modo offline (DevTools → Network → Offline):** Verificar que `useEstadoConexion` deshabilita los botones `"Generar justificación con IA"` (`/planeacion`) y `"Mejorar redacción con IA"` (`/pendientes`) con aviso claro de falta de conexión, y que ante un fallo de red o clave ausente los errores se muestran de forma amigable sin exponer `GEMINI_API_KEY` ni stack traces.
+- [ ] **Cierre manual de Git:** Revisar `git status` y `git diff` y ejecutar manualmente el commit de cierre del Sprint S5.
 
-## Próximo paso — Propuesta de Conventional Commit
-Ejecutar revisión manual de cambios (`git status` / `git diff`) y confirmar el commit manualmente:
+## Próximo paso
+Revisar manualmente los cambios en el repositorio y ejecutar el commit propuesto en formato Conventional Commits:
 
 ```bash
+git status
 git diff
 git add .
-git commit -m "feat(s1): consola docente, autenticacion, carga academica y base PWA offline"
+git commit -m "feat(s5): asistente ia con gemini en planeacion y observador y tope 4mb en guias"
 ```

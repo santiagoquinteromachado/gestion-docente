@@ -276,6 +276,110 @@ export type Database = {
           },
         ];
       };
+      configuracion_academica: {
+        Row: {
+          docente_id: string;
+          cantidad_periodos: number;
+          nota_aprobatoria: number;
+          updated_at: string;
+        };
+        Insert: {
+          docente_id: string;
+          cantidad_periodos?: number;
+          nota_aprobatoria?: number;
+          updated_at?: string;
+        };
+        Update: {
+          docente_id?: string;
+          cantidad_periodos?: number;
+          nota_aprobatoria?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      actividades_evaluativas: {
+        Row: {
+          id: string;
+          docente_id: string;
+          asignacion_id: string;
+          periodo: number;
+          nombre: string;
+          porcentaje: number;
+          fecha: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          docente_id: string;
+          asignacion_id: string;
+          periodo: number;
+          nombre: string;
+          porcentaje: number;
+          fecha?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          docente_id?: string;
+          asignacion_id?: string;
+          periodo?: number;
+          nombre?: string;
+          porcentaje?: number;
+          fecha?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'actividades_evaluativas_asignacion_id_fkey';
+            columns: ['asignacion_id'];
+            isOneToOne: false;
+            referencedRelation: 'carga_academica';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      calificaciones: {
+        Row: {
+          id: string;
+          docente_id: string;
+          actividad_id: string;
+          estudiante_id: string;
+          nota: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          docente_id: string;
+          actividad_id: string;
+          estudiante_id: string;
+          nota: number;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          docente_id?: string;
+          actividad_id?: string;
+          estudiante_id?: string;
+          nota?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'calificaciones_actividad_id_fkey';
+            columns: ['actividad_id'];
+            isOneToOne: false;
+            referencedRelation: 'actividades_evaluativas';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'calificaciones_estudiante_id_fkey';
+            columns: ['estudiante_id'];
+            isOneToOne: false;
+            referencedRelation: 'estudiantes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;

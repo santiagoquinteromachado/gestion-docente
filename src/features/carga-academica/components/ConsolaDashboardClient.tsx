@@ -12,7 +12,10 @@ import {
 } from '@/shared/utils/fechaAula';
 import { EstadoVacioOnboarding } from './EstadoVacioOnboarding';
 import { TarjetaCargaAcademica } from './TarjetaCargaAcademica';
-import type { ResumenDashboardData } from './types';
+import type {
+  ResumenCalificacionTarjeta,
+  ResumenDashboardData,
+} from './types';
 
 function capitalizar(texto: string): string {
   if (texto.length === 0) return texto;
@@ -25,6 +28,10 @@ type ConsolaDashboardClientProps = {
   fechaOperativa?: string;
   observacionesPendientes?: ObservacionBandejaItem[];
   totalPendientes?: number;
+  resumenCalificacionesPorAsignacion?: Record<
+    string,
+    ResumenCalificacionTarjeta
+  >;
 };
 
 export function ConsolaDashboardClient({
@@ -33,6 +40,7 @@ export function ConsolaDashboardClient({
   fechaOperativa,
   observacionesPendientes = [],
   totalPendientes = 0,
+  resumenCalificacionesPorAsignacion = {},
 }: ConsolaDashboardClientProps) {
   const cargasActivas = initialResumen.cargas.filter((c) => c.activa);
   const cargasArchivadasCount =
@@ -161,6 +169,9 @@ export function ConsolaDashboardClient({
                   carga={carga}
                   cantidadEstudiantes={
                     initialResumen.conteoEstudiantesPorGrupo[carga.grupo_id] ?? 0
+                  }
+                  resumenCalificaciones={
+                    resumenCalificacionesPorAsignacion[carga.id]
                   }
                 />
               ))}

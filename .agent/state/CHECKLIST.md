@@ -1,53 +1,53 @@
-# CHECKLIST — Gates de Validación (Sprint Activo: S5)
+# CHECKLIST — Gates de Validación (Sprint Activo: S6)
 
 > El Orquestador valida los **Checks Automáticos** antes de pasar de agente.
 > Los **Checks Humanos** se entregan al usuario al finalizar el Agente 05 del sprint.
 
-## Pre-flight (Antes de Agente 01 · S5)
-- [x] Rama `develop` verificada y `next.config.ts` / `package.json` intactos (sin instalar nuevas dependencias npm)
-- [x] `supabase/schema.sql` verificado (`planeaciones.justificacion_ia` y `observaciones.detalle_formal` vigentes; 0 migraciones SQL en S5)
+## Pre-flight (Antes de Agente 01 · S6)
+- [x] Rama `develop` verificada; `supabase/schema.sql`, `next.config.ts` y `package.json` intactos
 - [x] `.agent/skills/frontend-aula-ux/SKILL.md` vigente (modo claro exclusivo AulaClara)
-- [x] Línea base S1–S4 confirmada en verde (`16` archivos, `177/177` tests en `npx vitest run`)
+- [x] Línea base S1–S5 confirmada en verde (`20` archivos, `198/198` tests en `npx vitest run`)
+- [x] Prohibido leer/modificar `.env*` y prohibido ejecutar `git commit` o `git push`
 
-## Gate 1 — Tras Agente 01 (Backend · S5)
+## Gate 1 — Tras Agente 01 (Backend · S6)
 **Checks Automáticos:**
-- [x] `src/shared/ai/geminiClient.ts` (solo servidor, `fetch` nativo, header `x-goog-api-key`, `AbortSignal.timeout(15000)`, Zod + `DomainError`) y `src/shared/ai/sanitizarPiiEstudiante.ts` creados
-- [x] `src/features/planeacion/` ajustado a `4 MB` (`4 * 1024 * 1024`), con `justificacion_ia` persistible y método `generarJustificacionIa` con `.eq('docente_id', docenteId)` (sin guardar automáticamente)
-- [x] `src/features/observador/` ampliado con `SugerirDetalleFormalIaSchema`, `findByIdConContexto` y `sugerirDetalleFormalConIa` (sanitizando PII del menor y respetando Human-in-the-Loop sin marcar `revisada_en_pc = true`)
-- [x] `0` usos de `NEXT_PUBLIC_GEMINI`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()` y `toISOString().slice(0, 10)` en `src/`
-- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` (`177/177` tests previos) pasan con `0` errores
-- [x] `.agent/reports/01-backend.md` actualizado para S5
+- [x] Migración SQL idempotente `supabase/calificaciones_migration.sql` creada (`configuracion_academica`, `actividades_evaluativas`, `calificaciones` con RLS `auth.uid() = docente_id` e índices)
+- [x] `src/shared/supabase/types.ts` actualizado con tipos estrictos para las 3 nuevas tablas
+- [x] `src/features/calificaciones/` creado (`calificaciones.schema.ts`, `calculoNotas.ts`, `csvNotas.ts`, `calificaciones.repository.ts`, `calificaciones.service.ts`) con `.eq('docente_id', docenteId)` en todas las consultas/mutaciones y tope `100%` en servidor
+- [x] `0` usos de `SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()`, `toISOString().slice(0, 10)`, `: any`, `as any`
+- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` (`198/198` tests previos) pasan con `0` errores
+- [x] `.agent/reports/01-backend.md` actualizado para S6
 
-## Gate 2 — Tras Agente 02 (Frontend · S5)
+## Gate 2 — Tras Agente 02 (Frontend · S6)
 **Checks Automáticos:**
-- [x] Límite `4 MB` actualizado en `/api/planeacion/guias/route.ts` y `TarjetaPlaneacion.tsx` (`0` textos `'5 MB'` en código de producción `src/`)
-- [x] `/planeacion` (`FormularioPlaneacionModal.tsx`, `TarjetaPlaneacion.tsx`, `actions.ts`, `PlaneacionBridge.tsx`) con campo editable `justificacion_ia`, botón `"Generar justificación con IA"`, deshabilitación offline vía `useEstadoConexion` y errores saneados con `toSafeUserMessage`
-- [x] `/pendientes` (`BandejaRevisionPcView.tsx`, `actions.ts`, `page.tsx`) con botón `"Mejorar redacción con IA"`, aviso de revisión docente obligatoria (Human-in-the-Loop) y deshabilitación offline
-- [x] Estética AulaClara estricta (`0` `dark:*`, `0` `--color-dark-*`, `0` imports de Supabase en UI `'use client'`, `0` referencias a `GEMINI_API_KEY` en cliente) y `next.config.ts` / `package.json` intactos
+- [x] `/cuenta` ampliado con "Configuración académica" (`3`/`4` periodos y nota aprobatoria) con Server Action saneada mediante `toSafeUserMessage`
+- [x] Dashboard (`/`) con indicador compacto y discreto de desempeño en `TarjetaCargaAcademica.tsx` manteniendo estética pastel 2×2
+- [x] Salón (`/clase/[asignacionId]`) con pestañas **Asistencia | Calificaciones**, selector dinámico de periodo, indicador `X% / 100%`, CRUD de actividades, planilla responsiva (escritorio tabla + móvil ergonómico) y exportación CSV segura
+- [x] `BottomNav.tsx` intacto con 4 destinos; `0` clases `dark:*`, `0` `--color-dark-*`, `0` imports de Supabase en UI `'use client'`, `next.config.ts` / `package.json` intactos
 - [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan con `0` errores
-- [x] `.agent/reports/02-frontend.md` actualizado para S5
+- [x] `.agent/reports/02-frontend.md` actualizado para S6
 
-## Gate 3 — Tras Agente 03 (Security · S5)
+## Gate 3 — Tras Agente 03 (Security · S6)
 **Checks Automáticos:**
-- [x] Auditoría de confidencialidad de `GEMINI_API_KEY` (header `x-goog-api-key`, solo servidor), sanitización PII de menores, Human-in-the-Loop estricto, defensa en profundidad y tope `4 MB`
-- [x] `.agent/reports/03-security.md` actualizado para S5 con **0 hallazgos de severidad ALTA** (`0 ALTA`, `0 MEDIA`, `0 BAJA`)
+- [x] Auditoría de `supabase/calificaciones_migration.sql` (idempotencia, RLS, `CHECK`), defensa en profundidad (`.eq('docente_id', docenteId)`, pertenencia de estudiante al grupo de la actividad, tope `100%`), `csvNotas.ts` (anti CSV-Injection) y saneamiento `toSafeUserMessage`
+- [x] `.agent/reports/03-security.md` actualizado para S6 con **0 hallazgos de severidad ALTA** (`0 ALTA`, `0 MEDIA`, `0 BAJA`)
 
-## Gate 4 — Tras Agente 04 (Testing · S5)
+## Gate 4 — Tras Agente 04 (Testing · S6)
 **Checks Automáticos:**
-- [x] `src/features/planeacion/services/guiasStorage.test.ts` actualizado al tope de `4 MB` y nuevas suites S5 creadas (`sanitizarPiiEstudiante.test.ts`, `geminiClient.test.ts`, `planeacion-ia.test.ts`, `observador-ia.test.ts`)
-- [x] `npx vitest run` pasa en verde conservando los `177` tests previos + nuevas suites S5 (`0` fallos, `0` omitidas; `20` archivos, `198` tests)
+- [x] Nuevas suites S6 creadas (`calculoNotas.test.ts`, `calificaciones.service.test.ts`, `csvNotas.test.ts`)
+- [x] `npx vitest run` pasa en verde conservando los `198` tests previos + nuevas suites S6 (`0` fallos, `0` omitidas; `23` archivos, `222` tests)
 - [x] Ningún archivo de producción ni `package.json` modificado por Agente 04
-- [x] `.agent/reports/04-testing.md` actualizado para S5
+- [x] `.agent/reports/04-testing.md` actualizado para S6
 
-## Gate 5 — Tras Agente 05 (QA · S5)
+## Gate 5 — Tras Agente 05 (QA · S6)
 **Checks Automáticos:**
 - [x] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` y `npm run build` pasan en verde
-- [x] `.agent/reports/05-qa-integration.md` actualizado para S5 con Checks Humanos y propuesta de Conventional Commit
+- [x] `.agent/reports/05-qa-integration.md` actualizado para S6 con Checks Humanos y propuesta de Conventional Commit
 
-**Checks Humanos (Validación del usuario para cerrar S5):**
-- [ ] Configurar `GEMINI_API_KEY` en `.env.local` y en variables de entorno de Vercel (sin prefijo `NEXT_PUBLIC_`), y reiniciar servidor de desarrollo / deploy
-- [ ] En `/planeacion`, probar `"Generar justificación con IA"`, editar el borrador generado, guardar y verificar persistencia de `justificacion_ia` en tarjeta y base de datos
-- [ ] En `/planeacion`, intentar subir una guía `> 4 MB` (ej. 4.5 MB) confirmando rechazo limpio de `4 MB` para evitar `413 Content Too Large` en Vercel
-- [ ] En `/pendientes`, probar `"Mejorar redacción con IA"` verificando que nunca incluye datos personales sensibles, no guarda automáticamente (`revisada_en_pc` sigue en `false` hasta confirmar) y permite editar antes de guardar
-- [ ] Probar comportamiento sin conexión (DevTools Offline): botones de IA deshabilitados y manejo limpio de errores sin exponer claves ni trazas
-- [ ] Revisar `git status` / `git diff` y ejecutar el commit manual de cierre S5
+**Checks Humanos (Validación del usuario para cerrar S6):**
+- [ ] Ejecutar `supabase/calificaciones_migration.sql` en el SQL Editor de Supabase Cloud (idealmente 2 veces seguidas para comprobar idempotencia) y verificar las 3 tablas con RLS e índices activos
+- [ ] En `/cuenta`, configurar `3` o `4` periodos (y nota aprobatoria) y comprobar persistencia tras recargar
+- [ ] En `/clase/[asignacionId]` → pestaña **Calificaciones**, crear actividades evaluativas hasta `100%`, verificar bloqueo al superar `100%`, editar y eliminar una actividad
+- [ ] Registrar notas `1.0–5.0` (1 decimal) en escritorio y móvil verificando definitiva acumulada/proyectada, badge verde/rojo y actualización del indicador en `/`
+- [ ] Exportar planilla del periodo a CSV y abrir en Excel Windows comprobando `\uFEFF`, decimales y neutralización anti-fórmulas (`=`, `+`, `-`, `@`)
+- [ ] Revisar `git status` / `git diff` y ejecutar el commit manual de cierre S6

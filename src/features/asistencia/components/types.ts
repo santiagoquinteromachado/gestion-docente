@@ -1,3 +1,5 @@
+export type TabSalon = 'asistencia' | 'calificaciones';
+
 export type EstadoAsistenciaUI =
   | 'PRESENTE'
   | 'AUSENTE'

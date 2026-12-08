@@ -1,44 +1,39 @@
-# REPORT — Agente 02: Frontend / PWA (Sprint S5)
+# REPORT — Agente 02: Frontend / PWA (Sprint S6)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S5 — Ajuste Vercel `4 MB` en API/UI de guías, hook SSR-safe de conexión (`useEstadoConexion`), icono `sparkles` y asistentes opcionales de IA con flujo Human-in-the-Loop en `/planeacion` y `/pendientes`.
+- Sprint: S6 — Módulo completo de Calificaciones por Periodo y Configuración Académica (UI AulaClara modo claro exclusivo, Server Actions y puente SSR-safe).
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `src/app/api/planeacion/guias/route.ts` | modificado | Actualiza el mensaje de límite excedido de `5 MB` a `'El archivo supera el tamaño máximo permitido de 4 MB.'`. |
-| `src/shared/ui/AulaIcons.tsx` | modificado | Agrega `'sparkles'` a `AulaIconName` y su `<svg>` limpio en el `switch (name)`. |
-| `src/shared/ui/useEstadoConexion.ts` | creado | Hook `'use client'` sin imports de Supabase; inicializa estado en `true` (SSR-safe sin hydration mismatch) y en `useEffect` lee `navigator.onLine` y escucha eventos `online` / `offline` con cleanup limpio. |
-| `src/features/planeacion/components/types.ts` | modificado | Añade `justificacion_ia: string \| null` a `PlaneacionItem` y `PlaneacionGuardadaData`, `justificacion_ia?: string \| null` a `CrearPlaneacionPayload` y `generarJustificacionIa` a `PlaneacionAcciones`. |
-| `src/app/(dashboard)/planeacion/page.tsx` | modificado | Incluye `justificacion_ia: item.justificacion_ia ?? null` al construir `initialPlaneaciones`. |
-| `src/app/(dashboard)/planeacion/actions.ts` | modificado | Incluye `justificacion_ia` en respuestas de `crearPlaneacionAction` y `actualizarPlaneacionAction`, y agrega `generarJustificacionIaAction` validada con `GenerarJustificacionIaSchema`, `getClienteAutenticado()` (`auth.getUser()`), `createPlaneacionService(supabase).generarJustificacionIa(...)` y `toSafeUserMessage(...)`, sin `revalidatePath` ni escritura en BD. |
-| `src/app/(dashboard)/planeacion/PlaneacionBridge.tsx` | modificado | Conecta `generarJustificacionIa: generarJustificacionIaAction` en `acciones`. |
-| `src/features/planeacion/components/TarjetaPlaneacion.tsx` | modificado | Actualiza mensaje y `title` de límite de guía a `4 MB`, y renderiza el bloque AulaClara `"Justificación pedagógica"` cuando `planeacion.justificacion_ia` tiene contenido. |
-| `src/features/planeacion/components/FormularioPlaneacionModal.tsx` | modificado | Usa `useEstadoConexion()`, añade campo editable `"Justificación pedagógica (opcional)"` con contador `font-mono tabular-nums` (`/2500`), botón táctil `min-h-12` `"Generar justificación con IA"` (icono `sparkles`, estado `"Generando..."`, deshabilitado offline o con tema `< 3` caracteres), aviso offline, manejo de error limpio y envío explícito de `justificacion_ia` solo al guardar el formulario. |
-| `src/features/planeacion/components/PlaneacionView.tsx` | modificado | Conecta `onGenerarJustificacionIa={acciones.generarJustificacionIa}` en `<FormularioPlaneacionModal />`. |
-| `src/features/observador/components/types.ts` | modificado | Añade `sugerirDetalleFormalIa` a `BandejaPcAcciones`. |
-| `src/app/(dashboard)/pendientes/actions.ts` | modificado | Agrega `sugerirDetalleFormalIaAction` validada con `SugerirDetalleFormalIaSchema`, `getClienteAutenticado()` (`auth.getUser()`), `createObservadorService(supabase).sugerirDetalleFormalConIa(...)` y `toSafeUserMessage(...)`, sin mutar BD ni llamar `revalidatePath`. |
-| `src/app/(dashboard)/pendientes/page.tsx` | modificado | Pasa `sugerirDetalleFormalIa: sugerirDetalleFormalIaAction` en `acciones`. |
-| `src/features/observador/components/BandejaRevisionPcView.tsx` | modificado | Usa `useEstadoConexion()` en `TarjetaRevisionPc`, incorpora botón táctil `min-h-[44px]` `"Mejorar redacción con IA"` (icono `sparkles`, estado `"Mejorando con IA..."`, deshabilitado cuando `!enLinea \|\| ocupado \|\| generandoIa`), rellena `detalleFormal` tras revisión humana y muestra aviso discreto Human-in-the-Loop y aviso offline. |
-
-## Flujo Human-in-the-Loop y Seguridad
-- **En `/planeacion` (`FormularioPlaneacionModal.tsx`):** `"Generar justificación con IA"` invoca `generarJustificacionIaAction`, rellena únicamente el estado local editable `justificacionIa` y muestra un aviso para revisión docente; nunca guarda ni cierra el modal automáticamente.
-- **En `/pendientes` (`BandejaRevisionPcView.tsx`):** `"Mejorar redacción con IA"` invoca `sugerirDetalleFormalIaAction`, rellena el estado local `detalleFormal` y muestra el aviso `"Borrador sugerido por IA. Revisa, ajusta si es necesario y confirma manualmente antes de guardar."`; nunca ejecuta `revisarObservacionPc` ni marca `revisada_en_pc = true` automáticamente.
-- **Aislamiento y modo claro exclusivo:** `0` imports de `@/shared/supabase/*` o `@supabase/*` en componentes `'use client'` S5, `0` usos de `GEMINI_API_KEY` o `NEXT_PUBLIC_GEMINI` en UI, `0` clases `dark:*` y `0` menciones a `5 MB`.
+| `src/app/(dashboard)/cuenta/actions.ts` | creado | Server Action `guardarConfiguracionAcademicaAction` validada con `ConfiguracionAcademicaSchema`, `supabase.auth.getUser()`, `createCalificacionesService(supabase).guardarConfiguracionAcademica(...)`, `revalidatePath('/cuenta')`, `revalidatePath('/')` y `toSafeUserMessage`. |
+| `src/app/(dashboard)/cuenta/ConfiguracionAcademicaCard.tsx` | creado | Tarjeta `'use client'` (`0` imports de Supabase) con selector táctil `min-h-12` para `3 periodos` o `4 periodos`, input numérico `1.0–5.0` (`step="0.1"`, default `3.0`) para `Nota mínima aprobatoria`, validación `ConfiguracionAcademicaSchema` y botón `"Guardar configuración"` con feedback inline. |
+| `src/app/(dashboard)/cuenta/page.tsx` | modificado | Carga `obtenerConfiguracionAcademica()` en paralelo con `obtenerResumenDashboard()` y lo pasa a `CuentaDocenteView`. |
+| `src/app/(dashboard)/cuenta/CuentaDocenteView.tsx` | modificado | Renderiza `<ConfiguracionAcademicaCard initialConfiguracion={configuracionAcademica} onGuardar={guardarConfiguracionAcademicaAction} />` dentro del layout AulaClara. |
+| `src/app/(dashboard)/page.tsx` | modificado | Consulta `calificacionesServicio.obtenerResumenDashboardPorAsignacion(idsCargasActivas)` y lo pasa como `resumenCalificacionesPorAsignacion` a `ConsolaDashboardClient`. |
+| `src/features/carga-academica/components/types.ts` | modificado | Agrega `ResumenCalificacionTarjeta`. |
+| `src/features/carga-academica/components/ConsolaDashboardClient.tsx` | modificado | Recibe `resumenCalificacionesPorAsignacion` y lo pasa por asignación a `TarjetaCargaAcademica`. |
+| `src/features/carga-academica/components/TarjetaCargaAcademica.tsx` | modificado | Mantiene intactas las tarjetas pastel 2×2 y añade el indicador compacto junto al conteo de estudiantes: `P{periodoActivo} · Prom. {promedioGeneral.toFixed(1)}` en verde (`bg-sync-green-bg text-on-sync-green-bg`) o rojo (`bg-absent-red-bg text-on-absent-red-bg`) cuando hay promedio, o `P{periodoActivo} · {totalActividades} act.` en estilo neutro cuando hay actividades sin notas. |
+| `src/features/calificaciones/components/types.ts` | creado | Tipos DTO serializables (`ConfiguracionAcademicaDTO`, `EstudianteCalificacionDTO`, `ActividadEvaluativaDTO`, `CalificacionDTO`, `PlanillaPeriodoDTO`, `AccionCalificacionesResultado<T>`, `CalificacionesAcciones`), `0` imports de Supabase. |
+| `src/app/(dashboard)/clase/[asignacionId]/actions.ts` | modificado | Conserva las Server Actions de asistencia/observador y agrega `obtenerPlanillaPeriodoAction`, `crearActividadEvaluativaAction`, `actualizarActividadEvaluativaAction`, `eliminarActividadEvaluativaAction`, `registrarCalificacionAction`, `registrarCalificacionesLoteAction` y `eliminarCalificacionAction`, todas con Zod `safeParse`, `getClienteAutenticado()` (`auth.getUser()`), `revalidatePath` y `toSafeUserMessage`. |
+| `src/features/calificaciones/components/ModalActividadEvaluativa.tsx` | creado | Modal táctil AulaClara (`0` imports de Supabase) para crear/editar actividades evaluativas con validación `CrearActividadSchema`/`ActualizarActividadSchema`, indicador en vivo de porcentaje disponible en el periodo (`validarTopePorcentaje`), fecha por defecto `America/Bogota` y errores saneados. |
+| `src/features/calificaciones/components/PlanillaCalificacionesView.tsx` | creado | Vista completa de planilla por periodo (`0` imports de Supabase) con selector dinámico de periodos (`1..3` o `1..4`), barra `role="progressbar"` (`X% / 100%`), métricas (`Promedio general`, `Aprobados`, `En riesgo`), recálculo en vivo con `useMemo` + `calcularResumenMateriaPeriodo`, edición por celdas `1.0–5.0` con guardado por lote (`registrarCalificacionesLote` / `eliminarCalificacion`), confirmación en línea al eliminar actividades, exportación CSV SSR-safe (`generarCsvPlanillaNotas` + `construirNombreArchivoCsvNotas`), tabla escritorio (`hidden md:block`), tarjetas/chips móvil (`md:hidden`) y aviso claro si falta `supabase/calificaciones_migration.sql`. |
+| `src/features/asistencia/components/types.ts` | modificado | Agrega `TabSalon = 'asistencia' | 'calificaciones'`. |
+| `src/features/asistencia/components/VistaSalonClase.tsx` | modificado | Agrega pestañas contextuales **Asistencia \| Calificaciones** en la cabecera del salón (sin tocar `BottomNav.tsx`), oculta fecha/controles/barra de asistencia cuando está activa **Calificaciones**, preserva `?tab=` al cambiar de materia activa y mantiene intacta toda la experiencia de Asistencia, Observaciones y `offlineQueue`. |
+| `src/app/(dashboard)/clase/[asignacionId]/SalonClaseBridge.tsx` | modificado | Conecta `initialTab`, `calificacionesDisponibles`, `initialPlanilla` y `calificacionesAcciones` con las 7 Server Actions de calificaciones manteniendo intacta la cola offline de asistencia/observador. |
+| `src/app/(dashboard)/clase/[asignacionId]/page.tsx` | modificado | Lee `searchParams` (`fecha`, `tab`, `periodo`), carga configuración y planilla inicial con `createCalificacionesService(supabase)` capturando `esErrorTablaNoMigrada` / error de migración pendiente para pasar `calificacionesDisponibles: false` (y default `3` / `3.0`) sin romper el salón. |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores de tipos. |
-| `npm run lint` | ✅ | `> eslint`, exit code `0`, sin errores ni advertencias. |
-| `npm run build` (`BypassSandbox: false`) | ⚠️ Bloqueado por red sandbox | Falló en Turbopack al descargar fuentes de Google (`fonts.googleapis.com` para `Commissioner`, `Red Hat Display` y `Source Code Pro`). |
-| `npm run build` (`BypassSandbox: true`) | ✅ | Exit code `0`; Next.js 16.5.0 (Turbopack) compiló `/`, `/_not-found`, `/api/planeacion/guias`, `/auditoria`, `/clase/[asignacionId]`, `/cuenta`, `/gestion`, `/login`, `/pendientes` y `/planeacion`. |
-| Barrido `Select-String` en `src/` (excl. `*.test.ts`) | ✅ | `0` ocurrencias de `5 MB`, `dark:`, `--color-dark-`, `@custom-variant dark`, `getPublicUrl`, `NEXT_PUBLIC_GEMINI`, `SERVICE_ROLE_KEY`, `getSession()`, `toISOString().slice(0, 10)`; `GEMINI_API_KEY` únicamente en `src/shared/ai/geminiClient.ts` (línea 68); `0` imports de Supabase en componentes `'use client'` S5. |
+| `npx tsc --noEmit` | ✅ | Exit code `0`, sin errores de tipos tras la última edición. |
+| `npm run lint` | ✅ | `> eslint`, exit code `0`, `0` errores (`4` warnings preexistentes en `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`). |
+| `npm run build` (`BypassSandbox: false`) | ✅ | Exit code `0`; Next.js 16.5.0 (Turbopack) compiló `/`, `/_not-found`, `/api/planeacion/guias`, `/auditoria`, `/clase/[asignacionId]`, `/cuenta`, `/gestion`, `/login`, `/pendientes` y `/planeacion`. |
+| Barrido `Select-String` en `src/` (excl. `*.test.ts`) | ✅ | `0` ocurrencias de `dark:`, `--color-dark-`, `@custom-variant dark`, `SERVICE_ROLE_KEY`, `getPublicUrl`, `getSession(`, `toISOString().slice(0, 10)`, `: any`, `as any`; `0` imports de `@/shared/supabase` o `@supabase/` en componentes `'use client'` S6. |
 
 ## Checks del Gate
-- [x] `next.config.ts`, `package.json`, `src/shared/ai/*`, repositorios, servicios, esquemas Zod, `src/shared/supabase/*`, `supabase/*`, `.env*` y `*.test.ts` intactos.
-- [x] Modo claro exclusivo AulaClara y ergonomía táctil (`min-h-12` / `min-h-[44px]`).
-- [x] Server Actions protegidas con Zod + `supabase.auth.getUser()` + `toSafeUserMessage`.
-- [x] Human-in-the-Loop estricto en ambos asistentes de IA.
+- [x] `BottomNav.tsx` intacto (`4` destinos), `next.config.ts`, `package.json`, repositorios, servicios, esquemas Zod, `src/shared/supabase/*`, `supabase/*`, `.env*` y `*.test.ts` intactos.
+- [x] Modo claro exclusivo AulaClara, tipografías configuradas, controles táctiles (`min-h-12` / `min-h-[44px]`) y números `tabular-nums`.
+- [x] Server Actions protegidas con Zod `safeParse` + `supabase.auth.getUser()` + `toSafeUserMessage`.
 - [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` ejecutados y en verde tras la última edición de código.

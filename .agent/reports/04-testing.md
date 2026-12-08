@@ -1,70 +1,69 @@
-# REPORT — Agente 04: Testing (Vitest + Zod) (Sprint S5)
+# REPORT — Agente 04: Testing (Vitest + Zod) (Sprint S6)
 
 ## Metadatos
 - Estado: ✅ Completado
-- Sprint: S5
+- Sprint: S6
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |
 |---|---|---|
-| `src/features/planeacion/services/guiasStorage.test.ts` | modificado | Ajuste de referencias `'5 MB'` a `'4 MB'` (comentarios y descripción de caso) y aserción explícita `expect(MAX_TAMANO_GUIA_BYTES).toBe(4 * 1024 * 1024)`, manteniendo sus `10` pruebas pasando. |
-| `src/shared/ai/sanitizarPiiEstudiante.test.ts` | creado | `6` pruebas S5: reemplazo de nombre completo, apellidos y nombres individuales insensible a mayúsculas y tildes por `'el estudiante'`; preservación de fronteras Unicode (`'Ana'` sin alterar `'mañana'`/`'campana'`, `'Luz'` sin alterar `'andaluza'`); exclusión de conectores (`de`, `la`, `del`, `el`, `los`); colapso de repeticiones consecutivas, `aliasAdicionales`, preservación de saltos de línea y fechas `YYYY-MM-DD`; redacción de correos (`[correo redactado]`), documentos explícitos (`CC`/`TI` -> `[documento redactado]`) y teléfonos de 7+ dígitos (`[teléfono redactado]`); y `contieneNombreEstudiante`. |
-| `src/shared/ai/geminiClient.test.ts` | creado | `7` pruebas S5 con `fetchImpl` mockeado (cero llamadas reales a red): endpoint exacto `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, ausencia de `?key=` en URL, header `'x-goog-api-key'`, payload JSON (`systemInstruction`, `contents`, `generationConfig`) y concatenación/trim de partes; lectura de `GEMINI_MODEL` y fallback a `gemini-2.5-flash` si es inválido; guarda estricta de servidor con `vi.stubGlobal('window', {})` (`DomainError` `'FORBIDDEN'` antes de llamar `fetch`); y mapeo controlado a `DomainError` sin filtrar `apiKey` ni trazas crudas ante `GEMINI_API_KEY` faltante/vacía (`DOMAIN_RULE`), HTTP `429` (`CONFLICT`), HTTP `401`/`403`/`500` (`DOMAIN_RULE`), `AbortError`/`TimeoutError` (`DOMAIN_RULE`), error de red (`DOMAIN_RULE`), y JSON malformado, esquema Zod inválido o texto vacío (`DOMAIN_RULE`). |
-| `src/features/planeacion/services/planeacion-ia.test.ts` | creado | `5` pruebas S5: `GenerarJustificacionIaSchema` (UUID asignación, tema >= 3 chars, objetivo opcional); contrato y trim/límite 2500 de `justificacion_ia` en `CrearPlaneacionSchema` y `ActualizarPlaneacionSchema`; persistencia de `justificacion_ia` en `crearPlaneacion` y `actualizarPlaneacion` (trim y normalización de cadena vacía a `null`); y `createPlaneacionService(supabase).generarJustificacionIa` con `auth.getUser()`, consulta `.eq('id', asignacion_id).eq('docente_id', docenteId)` sobre `carga_academica`, verificación de prompt (`Grado`, `Área / Materia`, `Tema de la clase`, `Objetivo pedagógico`), Human-in-the-Loop estricto sin `insert`/`update` en `planeaciones`, y rechazos `VALIDATION_ERROR`, `UNAUTHORIZED` y `NOT_FOUND` sin invocar `generarTexto`. |
-| `src/features/observador/services/observador-ia.test.ts` | creado | `3` pruebas S5: `SugerirDetalleFormalIaSchema` (UUID válido, `categoria` y `borrador_actual` opcional); `createObservadorService(supabase).sugerirDetalleFormalConIa` con `auth.getUser()`, consulta `.eq('id', id).eq('docente_id', docenteId)` sobre `observaciones`, privacidad PII estricta verificando ausencia de nombres, apellidos (`'Camila'`, `'Andrea'`, `'Mendoza'`, `'Ríos'`), número de lista (`'14'`), correo, teléfono y `estudiante_id` en `systemInstruction` y `userPrompt` (con marcador `'el estudiante'`, materia, grado y categoría), Human-in-the-Loop estricto sin `.update(...)` ni modificación de `revisada_en_pc`, y rechazos `UNAUTHORIZED`, `NOT_FOUND` y `DOMAIN_RULE` (`anulada === true`) sin invocar `generarTexto`. |
-| `.agent/reports/04-testing.md` | modificado | Documentación de suites S5, conteos exactos y salidas reales observadas. |
+| `src/features/calificaciones/services/calculoNotas.test.ts` | creado | `9` pruebas S6: `redondearUnDecimal` y `redondearDosDecimales` (incluyendo verificación sin `-0`); `calcularPorcentajeAcumulado` y `validarTopePorcentaje` (suma decimal exacta en centésimas `33.33 + 33.33 + 33.34 === 100` y `0.1 + 0.2 === 0.3`, rechazo al superar `100%` con cálculo de `disponible`, edición excluyendo `excluirActividadId`); `calcularResumenEstudiantePeriodo` (`SIN_NOTAS`, cálculo de `definitivaAcumulada` y `promedioProyectado`, límite exacto `notaAprobatoria = 3.0` con `3.0 -> APROBADO` y `2.9 -> EN_RIESGO`, igualdad al `100%`); y `calcularResumenMateriaPeriodo` (`promedioGeneral`, `estudiantesConNotas`, `aprobados`, `enRiesgo`, `sinNotas`, mapa `porEstudiante`, y `promedioGeneral: null` cuando todos están sin notas). |
+| `src/features/calificaciones/services/calificaciones.service.test.ts` | creado | `12` pruebas S6: esquemas Zod (`ConfiguracionAcademicaSchema` con `3`/`4` periodos, rechazo `2`/`5`, default `3.0` y nota `1.0..5.0` máx. `1` decimal; `PorcentajeActividadSchema`/`CrearActividadSchema` con `0.01..100` máx. `2` decimales; `NotaSchema`/`RegistrarCalificacionSchema` con `1.0..5.0` y rechazo de `0.9`, `5.1`, `3.25`, `NaN`); y `createCalificacionesService(supabase)` con mocks tipados sin `any`: `obtenerConfiguracionAcademica` (BD y fallback `{ cantidad_periodos: 3, nota_aprobatoria: 3.0 }` sin fila o ante `42P01`/`PGRST205`), `guardarConfiguracionAcademica` (`auth.getUser()`, upsert con `docente_id` y `DomainError` `DOMAIN_RULE` si falta migración), `crearActividadEvaluativa` y `actualizarActividadEvaluativa` (`.eq('docente_id', docenteId)`, rechazo `periodo > cantidad_periodos` y suma `> 100%` con `VALIDATION_ERROR`, exclusión de actividad propia al editar), `eliminarActividadEvaluativa`, `registrarCalificacion` y `registrarCalificacionesLote` (`docente_id`, `UNAUTHORIZED` sin sesión, `FORBIDDEN` si el estudiante no pertenece al grupo activo), `eliminarCalificacion`, y `obtenerResumenDashboardPorAsignacion` (periodo activo máximo y fallback `{}` ante `42P01`/`PGRST205`). |
+| `src/features/calificaciones/services/csvNotas.test.ts` | creado | `3` pruebas S6: `UTF8_BOM` (`\uFEFF`) al inicio, terminadores `\r\n`, encabezados dinámicos ponderados (`Quiz (20%)`, `Parcial (30%)`), porcentajes evaluados, definitiva acumulada, promedio proyectado y estados (`Aprobado`, `En riesgo`, `Sin notas`); escape RFC 4180 (comas, comillas dobles `""`) y neutralización anti CSV/Formula Injection en nombres de actividad y estudiante con prefijos `=`, `+`, `-`, `@`, `\t`, `\r`; y `construirNombreArchivoCsvNotas` (slug ASCII sin tildes ni espacios y fallback `general`). |
+| `.agent/reports/04-testing.md` | modificado | Documentación de suites S6, conteos exactos y salidas reales observadas. |
 
 ## Comandos ejecutados
 | Comando | Resultado | Evidencia |
 |---|---|---|
-| `npx tsc --noEmit` | ✅ | Exit code `0` (`TSC_EXIT=0`, 0 errores de TypeScript). |
-| `npm run lint` | ✅ | Exit code `0` (`LINT_EXIT=0`, `eslint` sin errores ni advertencias). |
-| `npx vitest run` | ✅ | Exit code `0` (`VITEST_EXIT=0`) — `Test Files  20 passed (20)`, `Tests  198 passed (198)` en `31.67s` (`177` pruebas previas de S1–S4 en `16` suites incluyendo el ajuste a `4 MB` en `guiasStorage.test.ts` + `21` pruebas nuevas de S5 en `4` suites; `0` fallos, `0` omitidas). |
+| `npx tsc --noEmit` | ✅ | Exit code `0` (`0` errores de TypeScript). |
+| `npm run lint` | ✅ | Exit code `0` (`0` errors, `4` warnings preexistentes en `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `0` errores y `0` advertencias en `src/`). |
+| `npx vitest run` | ✅ | Exit code `0` — `Test Files  23 passed (23)`, `Tests  222 passed (222)` en `33.86s` (`198` pruebas previas de S1–S5 en `20` suites intactas + `24` pruebas nuevas de S6 en `3` suites; `0` fallos, `0` omitidas). |
 
 ### Salida real de `npx vitest run`
 ```text
  RUN  v5.1.2 C:/proyectos/gestion-docente
 
- ✓ src/features/auditoria/services/auditoria.service.test.ts (8 tests) 217ms
- ✓ src/features/planeacion/services/guiasStorage.test.ts (10 tests) 391ms
- ✓ src/features/planeacion/services/planeacion.service.test.ts (15 tests) 65ms
- ✓ src/shared/ai/geminiClient.test.ts (7 tests) 107ms
- ✓ src/features/observador/services/observador-ia.test.ts (3 tests) 33ms
- ✓ src/shared/supabase/offlineQueue.s2.test.ts (4 tests) 77ms
- ✓ src/shared/utils/fechaAula.test.ts (8 tests) 76ms
- ✓ src/features/observador/services/observador-bandeja.test.ts (12 tests) 36ms
- ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 34ms
- ✓ src/features/observador/services/observador.service.test.ts (5 tests) 37ms
- ✓ src/features/asistencia/services/asistencia.service.test.ts (11 tests) 51ms
- ✓ src/features/planeacion/services/planeacion-ia.test.ts (5 tests) 45ms
- ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 24ms
- ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 32ms
- ✓ src/shared/supabase/offlineQueue.s3.test.ts (8 tests) 33ms
- ✓ src/features/observador/schemas/observacion.schema.test.ts (11 tests) 28ms
- ✓ src/features/auditoria/services/csvExport.test.ts (8 tests) 24ms
- ✓ src/shared/ai/sanitizarPiiEstudiante.test.ts (6 tests) 36ms
- ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 22ms
- ✓ src/shared/errors/DomainError.test.ts (12 tests) 15ms
+ ✓ src/features/calificaciones/services/calificaciones.service.test.ts (12 tests) 83ms
+ ✓ src/shared/supabase/offlineQueue.s2.test.ts (4 tests) 74ms
+ ✓ src/features/auditoria/services/auditoria.service.test.ts (8 tests) 78ms
+ ✓ src/features/planeacion/services/planeacion.service.test.ts (15 tests) 53ms
+ ✓ src/shared/ai/geminiClient.test.ts (7 tests) 70ms
+ ✓ src/features/planeacion/services/guiasStorage.test.ts (10 tests) 59ms
+ ✓ src/shared/utils/fechaAula.test.ts (8 tests) 56ms
+ ✓ src/features/asistencia/services/asistencia.service.test.ts (11 tests) 60ms
+ ✓ src/features/planeacion/services/planeacion-ia.test.ts (5 tests) 54ms
+ ✓ src/features/observador/services/observador-bandeja.test.ts (12 tests) 48ms
+ ✓ src/features/calificaciones/services/calculoNotas.test.ts (9 tests) 20ms
+ ✓ src/features/observador/services/observador-ia.test.ts (3 tests) 39ms
+ ✓ src/features/observador/services/observador.service.test.ts (5 tests) 44ms
+ ✓ src/features/carga-academica/schemas/carga-academica.schemas.test.ts (37 tests) 44ms
+ ✓ src/shared/ai/sanitizarPiiEstudiante.test.ts (6 tests) 34ms
+ ✓ src/shared/supabase/offlineQueue.test.ts (8 tests) 35ms
+ ✓ src/shared/supabase/offlineQueue.s3.test.ts (8 tests) 31ms
+ ✓ src/features/observador/schemas/observacion.schema.test.ts (11 tests) 25ms
+ ✓ src/features/calificaciones/services/csvNotas.test.ts (3 tests) 10ms
+ ✓ src/features/carga-academica/services/parseEstudiantesPegados.test.ts (8 tests) 27ms
+ ✓ src/features/auth/schemas/login.schema.test.ts (12 tests) 24ms
+ ✓ src/features/auditoria/services/csvExport.test.ts (8 tests) 23ms
+ ✓ src/shared/errors/DomainError.test.ts (12 tests) 16ms
 
- Test Files  20 passed (20)
-      Tests  198 passed (198)
-   Start at  12:02:40
-   Duration  31.67s (import 83%, transform 8%, tests 7%, worker 3%)
+ Test Files  23 passed (23)
+      Tests  222 passed (222)
+   Start at  17:39:04
+   Duration  33.86s (import 86%, tests 5%, transform 5%, worker 3%)
 ```
 
 ## Checks del Gate
-- [x] `src/features/planeacion/services/guiasStorage.test.ts` actualizado a `4 MB` con aserción explícita `4 * 1024 * 1024` y sus `10` tests pasando.
-- [x] `src/shared/ai/sanitizarPiiEstudiante.test.ts` creado y pasando (`6` tests).
-- [x] `src/shared/ai/geminiClient.test.ts` creado y pasando (`7` tests).
-- [x] `src/features/planeacion/services/planeacion-ia.test.ts` creado y pasando (`5` tests).
-- [x] `src/features/observador/services/observador-ia.test.ts` creado y pasando (`3` tests).
-- [x] Las otras `15` suites existentes de S1–S4 permanecen intactas y pasando al 100% junto con `guiasStorage.test.ts` y las `4` nuevas suites de S5, para un total de `20 passed`, `198 passed`, `0 failed`, `0 skipped`.
-- [x] Cero modificaciones a archivos de producción en `src/`, `package.json`, `next.config.ts`, `tsconfig.json`, `vitest.config.ts` o `.env*`.
-- [x] Cero llamadas reales a red (todos los tests usan `fetchImpl` o `aiDeps.generarTexto` mockeados).
-- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` ejecutados después de la última edición de código con `0` errores y `0` advertencias.
+- [x] `src/features/calificaciones/services/calculoNotas.test.ts` creado y pasando (`9` tests).
+- [x] `src/features/calificaciones/services/calificaciones.service.test.ts` creado y pasando (`12` tests).
+- [x] `src/features/calificaciones/services/csvNotas.test.ts` creado y pasando (`3` tests).
+- [x] Las `20` suites existentes de S1–S5 permanecen intactas y pasando al 100% (`198` tests), para un total de `23 passed`, `222 passed`, `0 failed`, `0 skipped`.
+- [x] Cero modificaciones a archivos de producción en `src/`, `supabase/`, `package.json`, `next.config.ts`, `tsconfig.json`, `vitest.config.ts` o `.env*`.
+- [x] Cero usos de `: any` o `as any` (mocks tipados con `SupabaseClient<Database>`).
+- [x] `npx tsc --noEmit`, `npm run lint` y `npx vitest run` ejecutados después de la última edición de código con `0` errores en TypeScript, ESLint y Vitest.
 
 ## Blockers / Hallazgos
 - Ninguno.
 
 ## Próximo paso
-- Lanzar Agente 05 (`05-qa-integration`) para verificación integral del Sprint S5.
+- Devolver al coordinador para continuar con la Fase 5 (QA e Integración) del Sprint S6.

@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { createCalificacionesService } from '@/features/calificaciones/services/calificaciones.service';
 import { createCargaAcademicaService } from '@/features/carga-academica/services/carga-academica.service';
 import { createClient } from '@/shared/supabase/server';
 import { CuentaDocenteView } from './CuentaDocenteView';
@@ -31,8 +32,12 @@ async function CuentaContenido() {
     redirect('/login');
   }
 
-  const servicio = createCargaAcademicaService(supabase);
-  const resumen = await servicio.obtenerResumenDashboard();
+  const cargaServicio = createCargaAcademicaService(supabase);
+  const calificacionesServicio = createCalificacionesService(supabase);
+  const [resumen, configuracionAcademica] = await Promise.all([
+    cargaServicio.obtenerResumenDashboard(),
+    calificacionesServicio.obtenerConfiguracionAcademica(),
+  ]);
 
   const materiasActivasCount = resumen.cargas.filter((c) => c.activa).length;
   const totalEstudiantes = Object.values(
@@ -45,6 +50,7 @@ async function CuentaContenido() {
       gruposCount={resumen.grupos.length}
       materiasActivasCount={materiasActivasCount}
       totalEstudiantes={totalEstudiantes}
+      configuracionAcademica={configuracionAcademica}
     />
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BandejaPendientesPanel } from '@/features/observador/components/BandejaPendientesPanel';
 import type { ObservacionBandejaItem } from '@/features/observador/components/types';
@@ -16,6 +17,8 @@ import type {
   ResumenCalificacionTarjeta,
   ResumenDashboardData,
 } from './types';
+
+const BANDEJA_OCULTA_STORAGE_KEY = 'gd_bandeja_inicio_oculta';
 
 function capitalizar(texto: string): string {
   if (texto.length === 0) return texto;
@@ -42,6 +45,46 @@ export function ConsolaDashboardClient({
   totalPendientes = 0,
   resumenCalificacionesPorAsignacion = {},
 }: ConsolaDashboardClientProps) {
+  const [bandejaOculta, setBandejaOculta] = useState(false);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const guardado = window.localStorage.getItem(
+          BANDEJA_OCULTA_STORAGE_KEY,
+        );
+        setBandejaOculta(guardado === 'true');
+      } catch {
+        // Modo privado o almacenamiento restringido: mantener bandeja visible
+      }
+    };
+
+    const frameId = window.requestAnimationFrame(syncFromStorage);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener('storage', syncFromStorage);
+    };
+  }, []);
+
+  function ocultarBandeja() {
+    setBandejaOculta(true);
+    try {
+      window.localStorage.setItem(BANDEJA_OCULTA_STORAGE_KEY, 'true');
+    } catch {
+      // Ignorar errores de almacenamiento en cliente
+    }
+  }
+
+  function mostrarBandeja() {
+    setBandejaOculta(false);
+    try {
+      window.localStorage.removeItem(BANDEJA_OCULTA_STORAGE_KEY);
+    } catch {
+      // Ignorar errores de almacenamiento en cliente
+    }
+  }
+
   const cargasActivas = initialResumen.cargas.filter((c) => c.activa);
   const cargasArchivadasCount =
     initialResumen.cargas.length - cargasActivas.length;
@@ -97,7 +140,28 @@ export function ConsolaDashboardClient({
             </h1>
           </div>
 
-          <SyncStatusBadge />
+          <div className="flex items-center gap-gutter-sm shrink-0">
+            {bandejaOculta ? (
+              <button
+                type="button"
+                onClick={mostrarBandeja}
+                className={`hidden lg:inline-flex min-h-[44px] items-center gap-gutter-xs rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change ${
+                  hayPendientes
+                    ? 'border-pending-amber/40 bg-pending-amber-bg text-on-pending-amber-bg hover:opacity-95'
+                    : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container'
+                }`}
+              >
+                <AulaIcon name="inbox" className="w-4 h-4 shrink-0" />
+                <span>Mostrar bandeja</span>
+                {hayPendientes ? (
+                  <span className="rounded-full bg-light-surface-container-low px-1.5 py-0.5 font-mono text-mono-sm font-semibold tabular-nums">
+                    {totalPendientes}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+            <SyncStatusBadge />
+          </div>
         </header>
 
         {/* Acceso directo móvil/tablet a Bandeja de pendientes */}
@@ -210,15 +274,18 @@ export function ConsolaDashboardClient({
         )}
       </main>
 
-      <aside
-        aria-label="Bandeja de pendientes en escritorio"
-        className="hidden lg:flex lg:flex-col w-[360px] xl:w-[400px] shrink-0 border-l border-light-outline-variant bg-light-surface-container-low p-gutter-xl"
-      >
-        <BandejaPendientesPanel
-          observaciones={observacionesPendientes}
-          totalPendientes={totalPendientes}
-        />
-      </aside>
+      {!bandejaOculta ? (
+        <aside
+          aria-label="Bandeja de pendientes en escritorio"
+          className="hidden lg:flex lg:flex-col w-[360px] xl:w-[400px] shrink-0 border-l border-light-outline-variant bg-light-surface-container-low p-gutter-xl"
+        >
+          <BandejaPendientesPanel
+            observaciones={observacionesPendientes}
+            totalPendientes={totalPendientes}
+            onCerrar={ocultarBandeja}
+          />
+        </aside>
+      ) : null}
     </div>
   );
 }

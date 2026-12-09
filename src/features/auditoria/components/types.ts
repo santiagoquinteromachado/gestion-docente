@@ -1,6 +1,9 @@
 import type { RecursoPlaneacionMixto } from '@/features/planeacion/schemas/planeacion.schema';
 import type { FiltroAuditoriaInput } from '../schemas/auditoria.schema';
-import type { MetricasAuditoria } from '../services/csvExport';
+import type {
+  MetricasAuditoria,
+  MetricasCalificacionesAuditoria,
+} from '../services/csvExport';
 
 export type JsonSerializable =
   | string
@@ -87,6 +90,30 @@ export type PlaneacionAuditoriaDTO = {
   carga: AuditoriaCargaJoinDTO | null;
 };
 
+export type ActividadAuditoriaJoinDTO = {
+  id: string;
+  asignacion_id: string;
+  periodo: number;
+  nombre: string;
+  porcentaje: number;
+  fecha: string;
+};
+
+export type EstadoDesempenoAuditoriaDTO = 'Aprobado' | 'En riesgo';
+
+export type CalificacionAuditoriaDTO = {
+  id: string;
+  actividad_id: string;
+  estudiante_id: string;
+  nota: number;
+  updated_at: string;
+  nota_aprobatoria: number;
+  estado_desempeno: EstadoDesempenoAuditoriaDTO;
+  estudiante: AuditoriaEstudianteJoinDTO | null;
+  actividad: ActividadAuditoriaJoinDTO | null;
+  carga: AuditoriaCargaJoinDTO | null;
+};
+
 export type ReporteAuditoriaDTO = {
   filtros: FiltroAuditoriaInput;
   catalogos: CatalogosAuditoriaDTO;
@@ -94,6 +121,10 @@ export type ReporteAuditoriaDTO = {
   asistencias: AsistenciaAuditoriaDTO[];
   observaciones: ObservacionAuditoriaDTO[];
   planeaciones: PlaneacionAuditoriaDTO[];
+  calificaciones: CalificacionAuditoriaDTO[];
+  metricasCalificaciones: MetricasCalificacionesAuditoria;
+  calificacionesDisponibles: boolean;
+  notaAprobatoria: number;
 };
 
 export type AccionAuditoriaResultado<T> =

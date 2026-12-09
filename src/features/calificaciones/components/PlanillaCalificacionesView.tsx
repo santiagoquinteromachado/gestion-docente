@@ -2,15 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import {
-  NOTA_MAXIMA,
-  NOTA_MINIMA,
-  NotaSchema,
-} from '@/features/calificaciones/schemas/calificaciones.schema';
-import {
   calcularResumenMateriaPeriodo,
+  MENSAJE_NOTA_INVALIDA,
+  normalizarEntradaNota,
   type CalificacionParaCalculo,
   type EstadoDesempeno,
-} from '@/features/calificaciones/services/calculoNotas';
+} from '../services/calculoNotas';
 import {
   construirNombreArchivoCsvNotas,
   generarCsvPlanillaNotas,
@@ -61,23 +58,19 @@ function formatearPorcentaje(porcentaje: number): string {
 }
 
 function validarTextoNota(texto: string): ValidacionCeldaNota {
-  const limpio = texto.trim().replace(',', '.');
-  if (limpio.length === 0) {
-    return { estado: 'vacio' };
-  }
-
-  const numero = Number(limpio);
-  const parsed = NotaSchema.safeParse(numero);
-  if (!parsed.success) {
+  const resultado = normalizarEntradaNota(texto);
+  if (!resultado.ok) {
     return {
       estado: 'invalido',
-      error:
-        parsed.error.issues[0]?.message ??
-        'Ingresa una nota entre 1.0 y 5.0 con máximo 1 decimal.',
+      error: resultado.error,
     };
   }
 
-  return { estado: 'valido', valor: parsed.data };
+  if (resultado.vacio) {
+    return { estado: 'vacio' };
+  }
+
+  return { estado: 'valido', valor: resultado.valor };
 }
 
 function construirMapaNotasGuardadas(
@@ -338,6 +331,34 @@ export function PlanillaCalificacionesView({
       [actividadId]: {
         ...(prev[actividadId] ?? {}),
         [estudianteId]: nuevoTexto,
+      },
+    }));
+  }
+
+  function handleConfirmarNotaCelda(
+    actividadId: string,
+    estudianteId: string,
+  ) {
+    const borrador = borradoresNotas[actividadId]?.[estudianteId];
+    if (borrador === undefined) {
+      return;
+    }
+
+    const resultado = normalizarEntradaNota(borrador);
+    if (!resultado.ok) {
+      return;
+    }
+
+    const textoNormalizado = resultado.vacio ? '' : resultado.textoNormalizado;
+    if (textoNormalizado === borrador) {
+      return;
+    }
+
+    setBorradoresNotas((prev) => ({
+      ...prev,
+      [actividadId]: {
+        ...(prev[actividadId] ?? {}),
+        [estudianteId]: textoNormalizado,
       },
     }));
   }
@@ -885,6 +906,20 @@ export function PlanillaCalificacionesView({
         </div>
       ) : (
         <>
+          {analisisBorradores.totalErrores > 0 ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-absent-red/35 bg-absent-red-bg px-gutter-lg py-gutter-md text-on-absent-red-bg flex flex-col gap-gutter-xs"
+            >
+              <p className="font-headline text-title-md tabular-nums">
+                {analisisBorradores.totalErrores === 1
+                  ? 'Hay 1 celda con nota inválida'
+                  : `Hay ${analisisBorradores.totalErrores} celdas con notas inválidas`}
+              </p>
+              <p className="font-body text-body-md">{MENSAJE_NOTA_INVALIDA}</p>
+            </div>
+          ) : null}
+
           {/* Barra superior de cambios pendientes en escritorio */}
           {hayCambiosPendientes ? (
             <div className="hidden md:flex items-center justify-between gap-gutter-md rounded-lg border border-pending-amber/40 bg-pending-amber-bg px-gutter-lg py-gutter-sm text-on-pending-amber-bg">
@@ -1012,15 +1047,14 @@ export function PlanillaCalificacionesView({
                         return (
                           <td
                             key={actividad.id}
-                            className="py-gutter-xs px-gutter-sm"
+                            className="py-gutter-xs px-gutter-sm align-top"
                           >
                             <input
-                              type="number"
+                              type="text"
                               inputMode="decimal"
-                              min={NOTA_MINIMA}
-                              max={NOTA_MAXIMA}
-                              step="0.1"
+                              autoComplete="off"
                               aria-label={`Nota de ${estudiante.nombre_completo} en ${actividad.nombre}`}
+                              aria-invalid={Boolean(errorCelda)}
                               value={valor}
                               onChange={(event) =>
                                 handleCambiarNotaCelda(
@@ -1029,6 +1063,21 @@ export function PlanillaCalificacionesView({
                                   event.target.value,
                                 )
                               }
+                              onBlur={() =>
+                                handleConfirmarNotaCelda(
+                                  actividad.id,
+                                  estudiante.id,
+                                )
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  handleConfirmarNotaCelda(
+                                    actividad.id,
+                                    estudiante.id,
+                                  );
+                                }
+                              }}
                               title={errorCelda}
                               placeholder="—"
                               className={`min-h-[44px] w-24 rounded-md border px-gutter-sm font-mono text-body-md text-center tabular-nums bg-light-surface text-light-on-surface focus:border-brand-blue ${
@@ -1037,6 +1086,14 @@ export function PlanillaCalificacionesView({
                                   : 'border-light-outline-variant'
                               }`}
                             />
+                            {errorCelda ? (
+                              <p
+                                role="alert"
+                                className="mt-1 max-w-[160px] font-label text-label-sm text-on-absent-red-bg leading-tight"
+                              >
+                                {errorCelda}
+                              </p>
+                            ) : null}
                           </td>
                         );
                       })}
@@ -1210,11 +1267,10 @@ export function PlanillaCalificacionesView({
                         </label>
                         <input
                           id={`nota-movil-${actividadMovilActiva.id}-${estudiante.id}`}
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          min={NOTA_MINIMA}
-                          max={NOTA_MAXIMA}
-                          step="0.1"
+                          autoComplete="off"
+                          aria-invalid={Boolean(errorCelda)}
                           value={valorActual}
                           onChange={(event) =>
                             handleCambiarNotaCelda(
@@ -1223,6 +1279,21 @@ export function PlanillaCalificacionesView({
                               event.target.value,
                             )
                           }
+                          onBlur={() =>
+                            handleConfirmarNotaCelda(
+                              actividadMovilActiva.id,
+                              estudiante.id,
+                            )
+                          }
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              handleConfirmarNotaCelda(
+                                actividadMovilActiva.id,
+                                estudiante.id,
+                              );
+                            }
+                          }}
                           placeholder="1.0 - 5.0"
                           className={`min-h-12 w-28 rounded-md border px-gutter-md font-mono text-title-md text-center tabular-nums bg-light-surface text-light-on-surface focus:border-brand-blue ${
                             errorCelda
@@ -1234,7 +1305,10 @@ export function PlanillaCalificacionesView({
                     ) : null}
 
                     {errorCelda ? (
-                      <p className="font-label text-label-sm text-on-absent-red-bg">
+                      <p
+                        role="alert"
+                        className="font-label text-label-sm text-on-absent-red-bg"
+                      >
                         {errorCelda}
                       </p>
                     ) : null}

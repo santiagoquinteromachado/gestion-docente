@@ -47,11 +47,13 @@ function formatearFechaCorta(fecha: string): string {
 type BandejaPendientesPanelProps = {
   observaciones: ObservacionBandejaItem[];
   totalPendientes: number;
+  onCerrar?: () => void;
 };
 
 export function BandejaPendientesPanel({
   observaciones,
   totalPendientes,
+  onCerrar,
 }: BandejaPendientesPanelProps) {
   const pendientes = observaciones.filter(
     (obs) => !obs.revisada_en_pc && !obs.anulada,
@@ -76,15 +78,29 @@ export function BandejaPendientesPanel({
           </p>
         </div>
 
-        <span
-          className={`inline-flex items-center rounded-full px-gutter-sm py-gutter-xs font-label text-label-sm whitespace-nowrap shrink-0 tabular-nums ${
-            hayPendientes
-              ? 'bg-pending-amber-bg text-on-pending-amber-bg'
-              : 'bg-sync-green-bg text-on-sync-green-bg'
-          }`}
-        >
-          {hayPendientes ? `${totalPendientes} por revisar` : 'Al día'}
-        </span>
+        <div className="flex items-center gap-gutter-xs shrink-0">
+          <span
+            className={`inline-flex items-center rounded-full px-gutter-sm py-gutter-xs font-label text-label-sm whitespace-nowrap shrink-0 tabular-nums ${
+              hayPendientes
+                ? 'bg-pending-amber-bg text-on-pending-amber-bg'
+                : 'bg-sync-green-bg text-on-sync-green-bg'
+            }`}
+          >
+            {hayPendientes ? `${totalPendientes} por revisar` : 'Al día'}
+          </span>
+
+          {onCerrar ? (
+            <button
+              type="button"
+              onClick={onCerrar}
+              aria-label="Ocultar bandeja de pendientes"
+              title="Ocultar bandeja de pendientes"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change"
+            >
+              <AulaIcon name="close" className="w-5 h-5" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {!hayPendientes || pendientes.length === 0 ? (

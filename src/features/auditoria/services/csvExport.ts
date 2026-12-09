@@ -4,6 +4,7 @@ import {
   normalizarRecursosUrls,
   type RecursoPlaneacionMixto,
 } from '@/features/planeacion/schemas/planeacion.schema';
+import { redondearUnDecimal } from '@/features/calificaciones/services/calculoNotas';
 import type { Json } from '@/shared/supabase/types';
 import type { TipoExportacionCsv } from '../schemas/auditoria.schema';
 
@@ -35,6 +36,13 @@ export type MetricasAuditoria = {
     pendientes: number;
     porcentajeEjecucion: number;
   };
+};
+
+export type MetricasCalificacionesAuditoria = {
+  total: number;
+  aprobadas: number;
+  enRiesgo: number;
+  promedioGeneral: number | null;
 };
 
 export type AuditoriaEstudianteResumen = {
@@ -79,6 +87,20 @@ export type PlaneacionCsvItem = {
   carga: AuditoriaCargaResumen;
 };
 
+export type CalificacionCsvItem = {
+  nota: number;
+  estado_desempeno?: string;
+  nota_aprobatoria?: number;
+  actividad: {
+    fecha: string;
+    periodo: number;
+    nombre: string;
+    porcentaje: number;
+  } | null;
+  estudiante: AuditoriaEstudianteResumen;
+  carga: AuditoriaCargaResumen;
+};
+
 export type ReporteAuditoriaCsv = {
   filtros: {
     fechaInicio: string;
@@ -88,6 +110,8 @@ export type ReporteAuditoriaCsv = {
   asistencias: ReadonlyArray<AsistenciaCsvItem>;
   observaciones: ReadonlyArray<ObservacionCsvItem>;
   planeaciones: ReadonlyArray<PlaneacionCsvItem>;
+  calificaciones?: ReadonlyArray<CalificacionCsvItem>;
+  metricasCalificaciones?: MetricasCalificacionesAuditoria;
 };
 
 /**
@@ -243,6 +267,73 @@ export function generarCsvPlaneaciones(
   return generarCsvSeguro(encabezados, filas);
 }
 
+function resolverEstadoDesempenoCsv(item: CalificacionCsvItem): string {
+  if (item.estado_desempeno) {
+    return item.estado_desempeno;
+  }
+
+  const umbral = item.nota_aprobatoria ?? 3.0;
+  return Number(item.nota) >= umbral ? 'Aprobado' : 'En riesgo';
+}
+
+function resumirMetricasCalificacionesCsv(
+  calificaciones: ReadonlyArray<CalificacionCsvItem>,
+): MetricasCalificacionesAuditoria {
+  let aprobadas = 0;
+  let enRiesgo = 0;
+  let sumaDecimas = 0;
+
+  for (const item of calificaciones) {
+    if (resolverEstadoDesempenoCsv(item) === 'Aprobado') {
+      aprobadas += 1;
+    } else {
+      enRiesgo += 1;
+    }
+    sumaDecimas += Math.round(Number(item.nota) * 10);
+  }
+
+  const total = calificaciones.length;
+  return {
+    total,
+    aprobadas,
+    enRiesgo,
+    promedioGeneral:
+      total === 0 ? null : redondearUnDecimal(sumaDecimas / (total * 10)),
+  };
+}
+
+export function generarCsvCalificaciones(
+  calificaciones: ReadonlyArray<CalificacionCsvItem>,
+): string {
+  const encabezados = [
+    'Fecha actividad',
+    'Periodo',
+    'Grupo',
+    'Materia',
+    'Actividad',
+    'Porcentaje',
+    'N° Lista',
+    'Estudiante',
+    'Nota',
+    'Estado',
+  ];
+
+  const filas: ValorCeldaCsv[][] = calificaciones.map((item) => [
+    item.actividad?.fecha ?? '',
+    item.actividad ? `P${item.actividad.periodo}` : '',
+    item.carga?.grupo?.nombre ?? '',
+    item.carga?.materia ?? '',
+    item.actividad?.nombre ?? '',
+    item.actividad ? `${item.actividad.porcentaje}%` : '',
+    item.estudiante?.numero_lista ?? '',
+    item.estudiante?.nombre_completo ?? '',
+    Number(item.nota).toFixed(1),
+    resolverEstadoDesempenoCsv(item),
+  ]);
+
+  return generarCsvSeguro(encabezados, filas);
+}
+
 export function generarCsvConsolidado(reporte: ReporteAuditoriaCsv): string {
   const encabezados = [
     'Módulo',
@@ -288,6 +379,27 @@ export function generarCsvConsolidado(reporte: ReporteAuditoriaCsv): string {
       `Ejecutadas: ${reporte.metricas.planeaciones.ejecutadas} | Pendientes: ${reporte.metricas.planeaciones.pendientes}`,
     ],
   ];
+
+  if (reporte.calificaciones !== undefined) {
+    const metricasCal =
+      reporte.metricasCalificaciones ??
+      resumirMetricasCalificacionesCsv(reporte.calificaciones);
+    const promedioTexto =
+      metricasCal.promedioGeneral !== null
+        ? metricasCal.promedioGeneral.toFixed(1)
+        : 'N/A';
+
+    filas.push([
+      'RESUMEN',
+      rango,
+      '',
+      '',
+      '',
+      'CALIFICACIONES',
+      `Total: ${metricasCal.total} (Promedio: ${promedioTexto})`,
+      `Aprobadas: ${metricasCal.aprobadas} | En riesgo: ${metricasCal.enRiesgo}`,
+    ]);
+  }
 
   for (const asistencia of reporte.asistencias) {
     filas.push([
@@ -348,6 +460,36 @@ export function generarCsvConsolidado(reporte: ReporteAuditoriaCsv): string {
     ]);
   }
 
+  if (reporte.calificaciones !== undefined) {
+    for (const calificacion of reporte.calificaciones) {
+      const estadoCal = resolverEstadoDesempenoCsv(calificacion);
+      const periodoTexto = calificacion.actividad
+        ? `P${calificacion.actividad.periodo}`
+        : '';
+      const porcentajeTexto = calificacion.actividad
+        ? `${calificacion.actividad.porcentaje}%`
+        : '';
+      const detallePartes = [
+        `Nota: ${Number(calificacion.nota).toFixed(1)}`,
+        periodoTexto ? `Periodo: ${periodoTexto}` : '',
+        porcentajeTexto ? `Peso: ${porcentajeTexto}` : '',
+      ].filter((parte) => parte.length > 0);
+
+      filas.push([
+        'CALIFICACION',
+        calificacion.actividad?.fecha ?? '',
+        calificacion.carga?.grupo?.nombre ?? '',
+        calificacion.carga?.materia ?? '',
+        calificacion.estudiante
+          ? `${calificacion.estudiante.numero_lista}. ${calificacion.estudiante.nombre_completo}`
+          : '',
+        estadoCal,
+        calificacion.actividad?.nombre ?? '',
+        detallePartes.join(' | '),
+      ]);
+    }
+  }
+
   return generarCsvSeguro(encabezados, filas);
 }
 
@@ -355,6 +497,7 @@ const SLUG_POR_TIPO: Record<TipoExportacionCsv, string> = {
   ASISTENCIAS: 'asistencias',
   OBSERVACIONES: 'observaciones',
   PLANEACIONES: 'planeaciones',
+  CALIFICACIONES: 'calificaciones',
   CONSOLIDADO: 'consolidado',
 };
 

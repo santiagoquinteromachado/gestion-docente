@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { redondearUnDecimal } from '@/features/calificaciones/services/calculoNotas';
 import {
   normalizarRecursosUrls,
   type RecursoPlaneacionMixto,
@@ -9,6 +10,7 @@ import { parseOrThrow, requireDocenteId } from '@/shared/utils/serviceHelpers';
 import {
   createAuditoriaRepository,
   type AsistenciaAuditoriaRow,
+  type CalificacionAuditoriaRow,
   type CatalogosAuditoria,
   type ObservacionAuditoriaRow,
   type PlaneacionAuditoriaRow,
@@ -17,12 +19,22 @@ import {
   FiltroAuditoriaSchema,
   type FiltroAuditoriaInput,
 } from '../schemas/auditoria.schema';
-import type { MetricasAuditoria } from './csvExport';
+import type {
+  MetricasAuditoria,
+  MetricasCalificacionesAuditoria,
+} from './csvExport';
 
-export type { MetricasAuditoria } from './csvExport';
+export type {
+  MetricasAuditoria,
+  MetricasCalificacionesAuditoria,
+} from './csvExport';
 
 export type PlaneacionAuditoriaConRecursos = PlaneacionAuditoriaRow & {
   recursos: RecursoPlaneacionMixto[];
+};
+
+export type ConsultarReporteAuditoriaOpciones = {
+  incluirCalificaciones?: boolean;
 };
 
 export type ReporteAuditoria = {
@@ -32,6 +44,10 @@ export type ReporteAuditoria = {
   asistencias: AsistenciaAuditoriaRow[];
   observaciones: ObservacionAuditoriaRow[];
   planeaciones: PlaneacionAuditoriaConRecursos[];
+  calificaciones?: CalificacionAuditoriaRow[];
+  metricasCalificaciones?: MetricasCalificacionesAuditoria;
+  calificacionesDisponibles?: boolean;
+  notaAprobatoria?: number;
 };
 
 export type AsistenciaMetricable = {
@@ -65,6 +81,17 @@ export type ObservacionFiltrable = ObservacionMetricable & {
 export type PlaneacionFiltrable = PlaneacionMetricable & {
   tema: string;
   objetivo_pedagogico: string | null;
+  carga: { materia: string; grupo: { nombre: string } | null } | null;
+};
+
+export type CalificacionFiltrable = {
+  nota: number;
+  estado_desempeno: string;
+  actividad: {
+    nombre: string;
+    periodo: number;
+  } | null;
+  estudiante: { nombre_completo: string } | null;
   carga: { materia: string; grupo: { nombre: string } | null } | null;
 };
 
@@ -242,6 +269,66 @@ export function filtrarRegistrosAuditoriaPorTexto<
   };
 }
 
+/**
+ * Calcula métricas consolidadas de calificaciones filtradas en auditoría.
+ */
+export function calcularMetricasCalificacionesAuditoria(
+  calificaciones: ReadonlyArray<
+    Pick<CalificacionFiltrable, 'nota' | 'estado_desempeno'>
+  >,
+): MetricasCalificacionesAuditoria {
+  let aprobadas = 0;
+  let enRiesgo = 0;
+  let sumaDecimas = 0;
+
+  for (const item of calificaciones) {
+    if (item.estado_desempeno === 'Aprobado') {
+      aprobadas += 1;
+    } else {
+      enRiesgo += 1;
+    }
+    sumaDecimas += Math.round(Number(item.nota) * 10);
+  }
+
+  const total = calificaciones.length;
+  const promedioGeneral =
+    total === 0 ? null : redondearUnDecimal(sumaDecimas / (total * 10));
+
+  return {
+    total,
+    aprobadas,
+    enRiesgo,
+    promedioGeneral,
+  };
+}
+
+/**
+ * Filtra en memoria las calificaciones de auditoría por texto libre sin distinguir tildes ni mayúsculas.
+ */
+export function filtrarCalificacionesAuditoriaPorTexto<
+  TCalificacion extends CalificacionFiltrable,
+>(
+  calificaciones: ReadonlyArray<TCalificacion>,
+  busqueda: string,
+): TCalificacion[] {
+  const termino = normalizarTextoBusqueda(busqueda);
+  if (termino.length === 0) {
+    return [...calificaciones];
+  }
+
+  return calificaciones.filter((item) =>
+    incluyeTermino(termino, [
+      item.estudiante?.nombre_completo,
+      item.carga?.materia,
+      item.carga?.grupo?.nombre,
+      item.actividad?.nombre,
+      item.actividad ? `p${item.actividad.periodo}` : null,
+      item.estado_desempeno,
+      Number(item.nota).toFixed(1),
+    ]),
+  );
+}
+
 export function createAuditoriaService(supabase: SupabaseClient<Database>) {
   const auditoriaRepo = createAuditoriaRepository(supabase);
 
@@ -251,7 +338,10 @@ export function createAuditoriaService(supabase: SupabaseClient<Database>) {
       return auditoriaRepo.listarCatalogosFiltro(docenteId);
     },
 
-    async consultarReporteAuditoria(input: unknown): Promise<ReporteAuditoria> {
+    async consultarReporteAuditoria(
+      input: unknown,
+      opciones?: ConsultarReporteAuditoriaOpciones,
+    ): Promise<ReporteAuditoria> {
       const filtros = parseOrThrow(FiltroAuditoriaSchema, input);
       const docenteId = await requireDocenteId(supabase);
 
@@ -307,30 +397,45 @@ export function createAuditoriaService(supabase: SupabaseClient<Database>) {
               .map((carga) => carga.id)
           : undefined;
 
-      const [asistenciasRaw, observacionesRaw, planeacionesRaw] =
-        await Promise.all([
-          auditoriaRepo.listarAsistenciasEnRango(docenteId, {
-            fechaInicio: filtros.fechaInicio,
-            fechaFin: filtros.fechaFin,
-            asignacionId: filtros.asignacionId,
-            estudianteId: filtros.estudianteId,
-            asignacionIdsPermitidas,
-          }),
-          auditoriaRepo.listarObservacionesEnRango(docenteId, {
-            fechaInicio: filtros.fechaInicio,
-            fechaFin: filtros.fechaFin,
-            asignacionId: filtros.asignacionId,
-            estudianteId: filtros.estudianteId,
-            asignacionIdsPermitidas,
-            incluirAnuladas: filtros.incluirAnuladas,
-          }),
-          auditoriaRepo.listarPlaneacionesEnRango(docenteId, {
-            fechaInicio: filtros.fechaInicio,
-            fechaFin: filtros.fechaFin,
-            asignacionId: filtros.asignacionId,
-            asignacionIdsPermitidas,
-          }),
-        ]);
+      const incluirCalificaciones = opciones?.incluirCalificaciones === true;
+
+      const [
+        asistenciasRaw,
+        observacionesRaw,
+        planeacionesRaw,
+        resultadoCalificaciones,
+      ] = await Promise.all([
+        auditoriaRepo.listarAsistenciasEnRango(docenteId, {
+          fechaInicio: filtros.fechaInicio,
+          fechaFin: filtros.fechaFin,
+          asignacionId: filtros.asignacionId,
+          estudianteId: filtros.estudianteId,
+          asignacionIdsPermitidas,
+        }),
+        auditoriaRepo.listarObservacionesEnRango(docenteId, {
+          fechaInicio: filtros.fechaInicio,
+          fechaFin: filtros.fechaFin,
+          asignacionId: filtros.asignacionId,
+          estudianteId: filtros.estudianteId,
+          asignacionIdsPermitidas,
+          incluirAnuladas: filtros.incluirAnuladas,
+        }),
+        auditoriaRepo.listarPlaneacionesEnRango(docenteId, {
+          fechaInicio: filtros.fechaInicio,
+          fechaFin: filtros.fechaFin,
+          asignacionId: filtros.asignacionId,
+          asignacionIdsPermitidas,
+        }),
+        incluirCalificaciones
+          ? auditoriaRepo.listarCalificacionesEnRango(docenteId, {
+              fechaInicio: filtros.fechaInicio,
+              fechaFin: filtros.fechaFin,
+              asignacionId: filtros.asignacionId,
+              estudianteId: filtros.estudianteId,
+              asignacionIdsPermitidas,
+            })
+          : Promise.resolve(null),
+      ]);
 
       const filtrados = filtrarRegistrosAuditoriaPorTexto(
         {
@@ -353,6 +458,24 @@ export function createAuditoriaService(supabase: SupabaseClient<Database>) {
         planeaciones,
       });
 
+      if (resultadoCalificaciones === null) {
+        return {
+          filtros,
+          catalogos,
+          metricas,
+          asistencias: filtrados.asistencias,
+          observaciones: filtrados.observaciones,
+          planeaciones,
+        };
+      }
+
+      const calificaciones = filtrarCalificacionesAuditoriaPorTexto(
+        resultadoCalificaciones.calificaciones,
+        filtros.busqueda,
+      );
+      const metricasCalificaciones =
+        calcularMetricasCalificacionesAuditoria(calificaciones);
+
       return {
         filtros,
         catalogos,
@@ -360,6 +483,11 @@ export function createAuditoriaService(supabase: SupabaseClient<Database>) {
         asistencias: filtrados.asistencias,
         observaciones: filtrados.observaciones,
         planeaciones,
+        calificaciones,
+        metricasCalificaciones,
+        calificacionesDisponibles:
+          resultadoCalificaciones.calificacionesDisponibles,
+        notaAprobatoria: resultadoCalificaciones.notaAprobatoria,
       };
     },
   };

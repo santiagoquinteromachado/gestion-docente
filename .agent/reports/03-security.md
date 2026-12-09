@@ -1,133 +1,88 @@
-# REPORT — Agente 03: Security / RLS Auditor (Sprint S6)
+# REPORT — Agente 03: Security / RLS Auditor (Mini-sprint S6.1)
 
 ## Metadatos
-- Estado: ✅ Completado
-- Sprint: S6
+- Estado: ✅ Aprobado (0 hallazgos ALTA, 0 MEDIA, 2 BAJA no bloqueantes)
+- Sprint: S6.1 (Auditoría de cierre sobre cambios de Agente 01 y Agente 02)
 
 ## Archivos auditados (solo lectura sobre `src/`, `supabase/`, `next.config.ts`, `package.json`)
-| Ruta | Alcance S6 | Notas |
+| Ruta | Alcance S6.1 | Notas |
 |---|---|---|
-| `supabase/calificaciones_migration.sql` | Auditado | Migración idempotente para `configuracion_academica`, `actividades_evaluativas` y `calificaciones` con `IF NOT EXISTS`, restricciones `CHECK`, `UNIQUE(actividad_id, estudiante_id)`, índices, RLS habilitado, políticas `DROP POLICY IF EXISTS` + `CREATE POLICY ... FOR ALL TO authenticated USING (auth.uid() = docente_id) WITH CHECK (auth.uid() = docente_id)` y `GRANT SELECT, INSERT, UPDATE, DELETE ... TO authenticated`. |
-| `supabase/schema.sql` / `supabase/storage_policies.sql` | Intactos | Verificado vía `git status --short` y `git diff --stat` sin modificaciones. |
-| `src/shared/ui/BottomNav.tsx` / `next.config.ts` / `package.json` | Intactos | Verificado vía `git status --short` y `git diff --stat` sin modificaciones. |
-| `src/shared/supabase/types.ts` | Auditado | Definiciones tipadas para `configuracion_academica`, `actividades_evaluativas` y `calificaciones` alineadas con la migración SQL. |
-| `src/features/calificaciones/schemas/calificaciones.schema.ts` | Auditado | Contratos Zod estrictos (`CantidadPeriodosSchema`, `PeriodoNumeroSchema`, `NotaSchema`, `PorcentajeActividadSchema`, `ConfiguracionAcademicaSchema`, `CrearActividadSchema`, `ActualizarActividadSchema`, `EliminarActividadSchema`, `RegistrarCalificacionSchema`, `RegistrarCalificacionesLoteSchema`, `EliminarCalificacionSchema`, `ConsultarPlanillaPeriodoSchema`), sin aceptar `docente_id` desde cliente. |
-| `src/features/calificaciones/repositories/calificaciones.repository.ts` | Auditado | Todas las consultas, actualizaciones y eliminaciones filtran por `.eq('docente_id', docenteId)`; `actualizarActividad` omite `'id' | 'docente_id'` en el payload; inyección de `SupabaseClient<Database>`. |
-| `src/features/calificaciones/services/calificaciones.service.ts` | Auditado | Aplica `requireDocenteId(supabase)` (`auth.getUser()`), `parseOrThrow`, validación de periodo contra `cantidad_periodos`, tope de `100%` en crear/actualizar actividad, pertenencia del estudiante al `grupo_id` activo de la asignación en `registrarCalificacion` y `registrarCalificacionesLote`, verificación de actividad propia en `eliminarCalificacion` y manejo seguro cuando las tablas aún no están migradas (`42P01`/`PGRST205`). |
-| `src/features/calificaciones/services/calculoNotas.ts` | Auditado | Aritmética entera en centésimas (`CIEN_EN_CENTESIMAS = 10_000`) en `validarTopePorcentaje` y cálculos ponderados sin efectos secundarios. |
-| `src/features/calificaciones/services/csvNotas.ts` | Auditado | Reutiliza `generarCsvSeguro` (`src/features/auditoria/services/csvExport.ts`) con BOM UTF-8 (`\uFEFF`), terminador `\r\n`, escape RFC 4180 y neutralización anti CSV/Formula Injection (`=`, `+`, `-`, `@`, `\t`, `\r`); genera nombres de archivo ASCII seguros. |
-| `src/app/(dashboard)/cuenta/actions.ts` | Auditado | `guardarConfiguracionAcademicaAction` valida con `ConfiguracionAcademicaSchema.safeParse`, verifica `supabase.auth.getUser()` y sanea errores con `toSafeUserMessage`. |
-| `src/app/(dashboard)/cuenta/page.tsx` | Auditado | Server Component autenticado con `supabase.auth.getUser()` y redirección a `/login`. |
-| `src/app/(dashboard)/cuenta/ConfiguracionAcademicaCard.tsx` | Auditado | `'use client'` sin imports de Supabase; valida con `ConfiguracionAcademicaSchema.safeParse` antes de invocar `onGuardar`. |
-| `src/app/(dashboard)/clase/[asignacionId]/actions.ts` | Auditado | Las 7 acciones nuevas S6 validan con Zod `safeParse`, exigen sesión vía `getClienteAutenticado()` (`supabase.auth.getUser()`) y devuelven errores saneados mediante `toSafeUserMessage`. |
-| `src/app/(dashboard)/clase/[asignacionId]/page.tsx` | Auditado | Server Component autenticado con `supabase.auth.getUser()` y fallback seguro si la migración S6 aún no se ejecuta en Supabase Cloud. |
-| `src/app/(dashboard)/clase/[asignacionId]/SalonClaseBridge.tsx` | Auditado | `'use client'` sin imports de Supabase; conecta Server Actions de calificaciones hacia `VistaSalonClase`. |
-| `src/features/calificaciones/components/ModalActividadEvaluativa.tsx` | Auditado | `'use client'` sin imports de Supabase; validación Zod en cliente, control de tope `100%` y diseño AulaClara modo claro. |
-| `src/features/calificaciones/components/PlanillaCalificacionesView.tsx` | Auditado | `'use client'` sin imports de Supabase; guarda SSR `typeof window === 'undefined'` en `handleExportarCsv`, validación con `NotaSchema.safeParse` y diseño AulaClara modo claro. |
-| `src/features/asistencia/components/VistaSalonClase.tsx` | Auditado | `'use client'` sin imports de Supabase; integra pestaña `Calificaciones` manteniendo aislamiento de capas. |
-| `src/features/carga-academica/components/ConsolaDashboardClient.tsx` | Auditado | `'use client'` sin imports de Supabase; pasa `resumenCalificacionesPorAsignacion` a `TarjetaCargaAcademica`. |
-| `src/features/carga-academica/components/TarjetaCargaAcademica.tsx` | Auditado | Sin imports de Supabase; renderiza indicador compacto de calificaciones con tokens AulaClara. |
+| `src/features/calificaciones/services/calculoNotas.ts` | Auditado | `normalizarEntradaNota` valida entrada rápida (`1`–`5`, `10`–`50`, `1.0`–`5.0` máx. 1 decimal) de forma pura y determinista. |
+| `src/features/calificaciones/schemas/calificaciones.schema.ts` | Intacto | Verificado vía `git status --short`: sin cambios en S6.1; `NotaSchema` mantiene rango servidor `1.0–5.0` con máximo 1 decimal (`finite`, `min(1.0)`, `max(5.0)`, `refine`). |
+| `src/features/calificaciones/components/PlanillaCalificacionesView.tsx` | Auditado | `'use client'` sin imports de Supabase; normaliza notas en cliente con `normalizarEntradaNota`, delega persistencia a Server Actions y exporta CSV vía `generarCsvPlanillaNotas` (`generarCsvSeguro`). |
+| `src/features/auditoria/schemas/auditoria.schema.ts` | Auditado | `FiltroAuditoriaSchema` valida fechas `YYYY-MM-DD`, UUIDs opcionales (`grupoId`, `asignacionId`, `estudianteId`), búsqueda (`max(120)`) y `fechaInicio <= fechaFin`; `TipoExportacionCsvSchema` restringe los 5 tipos CSV permitidos; no acepta `docente_id`. |
+| `src/features/auditoria/repositories/auditoria.repository.ts` | Auditado | Todas las consultas (`grupos`, `carga_academica`, `estudiantes`, `asistencias`, `observaciones`, `planeaciones`, `configuracion_academica`, `actividades_evaluativas`, `calificaciones`) filtran con `.eq('docente_id', docenteId)`. Manejo seguro de tabla ausente (`42P01`/`PGRST205`) en `esErrorTablaFaltante`. |
+| `src/features/auditoria/services/auditoria.service.ts` | Auditado | `obtenerCatalogosAuditoria` y `consultarReporteAuditoria` exigen `requireDocenteId(supabase)` (`auth.getUser()`), validan entradas con `parseOrThrow(FiltroAuditoriaSchema, input)` y verifican pertenencia de `grupoId`, `asignacionId` y `estudianteId` al docente autenticado. |
+| `src/features/auditoria/services/csvExport.ts` | Auditado | `generarCsvCalificaciones` y `generarCsvConsolidado` pasan todas sus celdas por `generarCsvSeguro` -> `escaparCeldaCsv`: BOM UTF-8 (`\uFEFF`), RFC 4180 (`"`, `,`, `\r`, `\n` + `\r\n`) y neutralización anti CSV/Formula Injection (`FORMULA_INJECTION_REGEX = /^(?:[=+\-@\t\r]|\s+[=+\-@])/`). |
+| `src/app/(dashboard)/auditoria/page.tsx` | Auditado | Server Component autenticado con `supabase.auth.getUser()` (redirige a `/login` si `!user`); serializa `ReporteAuditoriaDTO` explícitamente sin exponer `docente_id`. |
+| `src/app/(dashboard)/auditoria/actions.ts` | Auditado | `'use server'`; `consultarAuditoriaAction` valida con `FiltroAuditoriaSchema.safeParse`, exige `supabase.auth.getUser()`, serializa DTO sin `docente_id` y sanea excepciones con `toSafeUserMessage` (`DomainError`). |
+| `src/features/auditoria/components/types.ts` | Auditado | Tipos DTO puros sin `docente_id` ni dependencias de Supabase. |
+| `src/features/auditoria/components/ResumenMetricasAuditoria.tsx` | Auditado | `'use client'` sin imports de Supabase; presenta métricas agregadas incluyendo tarjeta de `Calificaciones` con fallback si `!calificacionesDisponibles`. |
+| `src/features/auditoria/components/AuditoriaView.tsx` | Auditado | `'use client'` sin imports de Supabase; valida filtros con `FiltroAuditoriaSchema.safeParse` antes de consultar; enlaces de planeación provienen de `normalizarRecursosUrls` (`protocol: /^https?$/`). |
+| `src/features/observador/components/BandejaPendientesPanel.tsx` | Auditado | Componente presentacional sin acceso a `localStorage` ni imports de Supabase; agrega botón opcional `onCerrar`. |
+| `src/features/carga-academica/components/ConsolaDashboardClient.tsx` | Auditado | `'use client'` sin imports de Supabase; acceso SSR-safe a `window.localStorage` (`useEffect` + `try/catch`) usando únicamente la clave booleana `gd_bandeja_inicio_oculta` (0 PII/tokens). |
+| `src/app/(dashboard)/LogoutButton.tsx` | Auditado | *(Nota: reside en `src/app/(dashboard)/LogoutButton.tsx`, no en `src/shared/ui/`)* Ejecuta `offlineQueue.clear()`, elimina toda clave `localStorage` con prefijo `gd_` (incluyendo `gd_bandeja_inicio_oculta` y `gd_offline_queue_v1`) con guarda `typeof window === 'undefined'` y llama `signOutAction()` (`supabase.auth.signOut()`). |
 
 ## Hallazgos por severidad
 
 | Severidad (ALTA/MEDIA/BAJA) | Archivo:Línea | Hallazgo | Corrección requerida |
 |---|---|---|---|
-| — | — | Ningún hallazgo de seguridad de severidad ALTA, MEDIA o BAJA en Sprint S6. | Ninguna requerida. |
+| BAJA | `src/features/auditoria/repositories/auditoria.repository.ts:335-352` | En `listarCalificacionesEnRango`, la consulta a `calificaciones` pasa `.in('actividad_id', actividadIds)` en el query string de PostgREST. Aunque está acotada con `.eq('docente_id', docenteId)` (sin fuga entre docentes), un rango histórico muy amplio con cientos/miles de actividades evaluativas podría exceder el límite de longitud de URL (`414 URI Too Long`). | Opcional/futura mejora: particionar `actividadIds` en lotes (p. ej. 100–200 IDs) cuando `actividadIds.length` sea grande. |
+| BAJA | `src/app/(dashboard)/auditoria/page.tsx:46-55` | `AuditoriaContenido` invoca `createAuditoriaService(supabase).consultarReporteAuditoria(...)` sin `try/catch` + `toSafeUserMessage` ni `error.tsx` en `src/app/(dashboard)/auditoria/`. En producción Next.js oculta los detalles técnicos del error, pero un fallo transitorio de BD/red renderizaría la pantalla de error genérica en lugar de un mensaje controlado. | Opcional/futura mejora: añadir un `error.tsx` en el segmento o capturar errores inesperados en `AuditoriaContenido` mostrando un estado de recuperación saneado con `toSafeUserMessage`. |
 
 **Resumen de conteo actual:**
 - **ALTA:** `0`
 - **MEDIA:** `0`
-- **BAJA:** `0`
+- **BAJA:** `2`
 
-## Checklist completo de verificaciones S6
+## Checklist de verificaciones S6.1
 
-### 1. Migración SQL idempotente (`supabase/calificaciones_migration.sql`)
-- [x] `CREATE EXTENSION IF NOT EXISTS "uuid-ossp";` (`línea 7`).
-- [x] `CREATE TABLE IF NOT EXISTS` en `public.configuracion_academica` (`líneas 10-15`), `public.actividades_evaluativas` (`líneas 18-27`) y `public.calificaciones` (`líneas 30-38`).
-- [x] `CREATE INDEX IF NOT EXISTS` en los 3 índices de rendimiento (`líneas 41-48`).
-- [x] `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` en las 3 tablas (`líneas 51-53`).
-- [x] `DROP POLICY IF EXISTS` + `CREATE POLICY ... FOR ALL TO authenticated USING (auth.uid() = docente_id) WITH CHECK (auth.uid() = docente_id)` en las 3 tablas (`líneas 55-77`).
-- [x] `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ... TO authenticated;` en las 3 tablas (`líneas 80-82`).
-- [x] Restricciones de dominio verificadas: `cantidad_periodos IN (3, 4)` (`línea 12`), `nota_aprobatoria >= 1.0 AND nota_aprobatoria <= 5.0` (`línea 13`), `periodo BETWEEN 1 AND 4` (`línea 22`), `porcentaje > 0 AND porcentaje <= 100` (`línea 24`), `nota >= 1.0 AND nota <= 5.0` (`línea 35`) y `UNIQUE(actividad_id, estudiante_id)` (`línea 37`).
+### 1. Validación servidor de notas y cálculos (`calculoNotas.ts` / `calificaciones.schema.ts`)
+- [x] `src/features/calificaciones/schemas/calificaciones.schema.ts` sin cambios en S6.1 (`git status --short` vacío).
+- [x] `NotaSchema` (`calificaciones.schema.ts:20-28`) mantiene validación servidor `1.0–5.0` con máximo 1 decimal, aplicada en `calificaciones.service.ts:372, 419` vía `parseOrThrow`.
+- [x] `normalizarEntradaNota` (`calculoNotas.ts:65-115`) restringe entradas a `1..5`, `10..50` (`/10`) y `1.0..5.0` (1 decimal).
 
-### 2. Defensa en profundidad e integridad de dominio
-- [x] `requireDocenteId(supabase)` (`supabase.auth.getUser()`) invocado en todos los métodos públicos de `calificaciones.service.ts` (`líneas 158, 166, 198, 260, 307, 357, 373, 420, 477, 498`).
-- [x] Filtro `.eq('docente_id', docenteId)` verificado en todas las lecturas, actualizaciones y eliminaciones de `calificaciones.repository.ts` (`líneas 57, 85, 106, 129, 158, 171, 187, 231`); inserciones/upserts reciben `docente_id: docenteId` exclusivamente desde el servicio (`calificaciones.service.ts:170, 288, 402, 457`).
-- [x] Validación de tope `100%` verificada en `crearActividadEvaluativa` (`calificaciones.service.ts:279-285`) y `actualizarActividadEvaluativa` (`calificaciones.service.ts:329-339`, excluyendo `datos.id` mediante `validarTopePorcentaje`), además de bloqueo cuando `datos.periodo > config.cantidad_periodos` (`líneas 265-270, 315-320`).
-- [x] Validación de pertenencia del estudiante al `grupo_id` activo de la `asignacion_id` de la actividad verificada en `registrarCalificacion` (`calificaciones.service.ts:375-398`, `FORBIDDEN`) y `registrarCalificacionesLote` (`calificaciones.service.ts:422-447`, `FORBIDDEN`).
-- [x] Consistencia multi-tenant en `eliminarCalificacion` (`calificaciones.service.ts:475-493`): valida `EliminarCalificacionSchema`, `requireDocenteId`, `assertActividadDelDocente` y ejecuta `repo.eliminarCalificacion` filtrando por `docente_id`, `actividad_id` y `estudiante_id`.
+### 2. Aislamiento multi-tenant y RLS en Auditoría (`auditoria.repository.ts`, `auditoria.service.ts`)
+- [x] `auditoria.service.ts:337, 346` obtiene `docenteId` exclusivamente con `requireDocenteId(supabase)` (`supabase.auth.getUser()`), sin confiar en IDs del cliente.
+- [x] `auditoria.service.ts:350-391` valida existencia/pertenencia al docente de `grupoId`, `asignacionId` y `estudianteId` contra los catálogos propios del docente.
+- [x] `auditoria.repository.ts` filtra `.eq('docente_id', docenteId)` en todas las tablas consultadas, incluyendo `configuracion_academica` (`línea 271`), `actividades_evaluativas` (`línea 294`) y `calificaciones` (`línea 341`).
+- [x] `esErrorTablaFaltante` (`líneas 89-96`) solo degrada con `calificacionesDisponibles: false` ante códigos `42P01` / `PGRST205`; cualquier otro error de BD se relanza para ser saneado por `toSafeUserMessage` en `actions.ts`.
 
-### 3. Exportación CSV segura (`csvNotas.ts`)
-- [x] `generarCsvPlanillaNotas` (`csvNotas.ts:53-96`) reutiliza `generarCsvSeguro` (`src/features/auditoria/services/csvExport.ts:121-128`).
-- [x] Verificado en `csvExport.ts`: `UTF8_BOM = '\uFEFF'` (`línea 10`), terminador `\r\n` (`línea 127`), escape RFC 4180 para `,`, `"`, `\r`, `\n` (`líneas 13, 111-113`) y neutralización anti CSV/Formula Injection `FORMULA_INJECTION_REGEX = /^(?:[=+\-@\t\r]|\s+[=+\-@])/` (`líneas 12, 96-102`).
-- [x] `construirNombreArchivoCsvNotas` (`csvNotas.ts:101-111`) normaliza slugs a ASCII `[a-z0-9-]` en minúsculas con sufijo seguro `-p${periodoSeguro}.csv`.
+### 3. Exportación CSV segura (`csvExport.ts`)
+- [x] `UTF8_BOM = '\uFEFF'` (`línea 11`) aplicado al inicio en `generarCsvSeguro` (`línea 151`).
+- [x] Terminadores CRLF (`\r\n`, `línea 151`) y escape RFC 4180 para `"`, `,`, `\r`, `\n` (`líneas 14, 135-137`).
+- [x] `neutralizarInyeccionFormulaCsv` (`líneas 13, 120-126`) neutraliza valores que inician con `=`, `+`, `-`, `@`, `\t`, `\r` o espacios seguidos de `=`, `+`, `-`, `@` anteponiendo `'`, cubriendo todas las celdas de `generarCsvCalificaciones` (`líneas 305-335`) y `generarCsvConsolidado` (`líneas 337-494`).
+- [x] `construirNombreArchivoCsv` (`líneas 504-513`) sanea fechas eliminando cualquier carácter fuera de `[0-9-]` y mapea el tipo mediante `SLUG_POR_TIPO`.
 
-### 4. Saneamiento de errores en Server Actions
-- [x] `src/app/(dashboard)/cuenta/actions.ts` (`guardarConfiguracionAcademicaAction`, `líneas 22-69`): valida con `ConfiguracionAcademicaSchema.safeParse`, autentica con `supabase.auth.getUser()` y sanea excepciones con `toSafeUserMessage`.
-- [x] `src/app/(dashboard)/clase/[asignacionId]/actions.ts` (`líneas 285-632`): `obtenerPlanillaPeriodoAction`, `crearActividadEvaluativaAction`, `actualizarActividadEvaluativaAction`, `eliminarActividadEvaluativaAction`, `registrarCalificacionAction`, `registrarCalificacionesLoteAction` y `eliminarCalificacionAction` validan con sus respectivos esquemas Zod `safeParse`, verifican sesión mediante `getClienteAutenticado()` (`supabase.auth.getUser()`) y retornan mensajes saneados con `toSafeUserMessage`.
+### 4. Autenticación en Server Component/Actions y manejo de errores (`auditoria/page.tsx`, `auditoria/actions.ts`)
+- [x] `auditoria/page.tsx:37-43` verifica `supabase.auth.getUser()` y redirige a `/login` si `!user`.
+- [x] `auditoria/actions.ts:198-219` valida con `FiltroAuditoriaSchema.safeParse(input)` y autentica con `supabase.auth.getUser()`.
+- [x] `auditoria/actions.ts:230-238` captura errores con `toSafeUserMessage`, evitando filtrar mensajes internos de PostgreSQL/PostgREST al cliente.
+- [x] Tanto `page.tsx` como `actions.ts` mapean DTOs explícitos sin `docente_id`.
 
-### 5. Aislamiento UI y estética AulaClara
-- [x] `0` imports de `@supabase/`, `shared/supabase`, `supabase.auth` o `createClient` en `ConfiguracionAcademicaCard.tsx`, `ModalActividadEvaluativa.tsx`, `PlanillaCalificacionesView.tsx`, `SalonClaseBridge.tsx`, `VistaSalonClase.tsx`, `ConsolaDashboardClient.tsx` y `TarjetaCargaAcademica.tsx` (y en todo componente `'use client'` de S6 y `src/shared/ui`).
-- [x] Confirmado vía `git status --short` y `git diff --stat` que `src/shared/ui/BottomNav.tsx`, `next.config.ts`, `package.json`, `supabase/schema.sql` y `supabase/storage_policies.sql` permanecen intactos.
+### 5. `localStorage`, SSR-safety y limpieza de sesión
+- [x] `ConsolaDashboardClient.tsx:21, 48-86`: inicializa `bandejaOculta` en `false` durante SSR; lee `window.localStorage.getItem('gd_bandeja_inicio_oculta')` únicamente dentro de `useEffect` (con `try/catch`); no almacena PII, tokens ni datos académicos (solo `'true'`).
+- [x] `LogoutButton.tsx:8-27, 36-42`: invoca `offlineQueue.clear()`, elimina toda clave `gd_` de `window.localStorage` (incluyendo `gd_bandeja_inicio_oculta`) de forma SSR-safe (`typeof window === 'undefined'`) y ejecuta `signOutAction()`.
 
-### 6. Barridos PowerShell en `src/`
-- [x] `0` usos en código de producción `src/` (excluyendo `*.test.*`) de `SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()`, `toISOString().slice(0, 10)`, `dark:`, `--color-dark-`, `@custom-variant dark`, `.env.local`, `dangerouslySetInnerHTML`, `innerHTML`, `eval(`, `: any` y `as any`.
-
-## Salida exacta de los barridos ejecutados
-
-### 1. Aislamiento UI S6 e integridad de archivos protegidos
-Comandos:
+### 6. Escaneo de patrones prohibidos e integridad de archivos protegidos
+Comandos ejecutados:
 ```powershell
-$s6UiFiles = @(
-  "src\app\(dashboard)\cuenta\ConfiguracionAcademicaCard.tsx",
-  "src\features\calificaciones\components\ModalActividadEvaluativa.tsx",
-  "src\features\calificaciones\components\PlanillaCalificacionesView.tsx",
-  "src\app\(dashboard)\clase\[asignacionId]\SalonClaseBridge.tsx",
-  "src\features\asistencia\components\VistaSalonClase.tsx",
-  "src\features\carga-academica\components\ConsolaDashboardClient.tsx",
-  "src\features\carga-academica\components\TarjetaCargaAcademica.tsx"
-);
-Write-Output "=== IMPORTS SUPABASE EN COMPONENTES S6 ===";
-$s6UiFiles | ForEach-Object { Select-String -Path $_ -Pattern "@supabase/|shared/supabase|supabase\.auth|createClient" } | Format-Table Path, LineNumber, Line -AutoSize;
-Write-Output "=== INTEGRIDAD ARCHIVOS PROTEGIDOS ===";
-git status --short -- src/shared/ui/BottomNav.tsx next.config.ts package.json supabase/schema.sql supabase/storage_policies.sql
+git status --short
+$pattern = "SERVICE_ROLE_KEY|sb_secret_|getPublicUrl|getSession\s*\(|\.env\.local|dangerouslySetInnerHTML|\binnerHTML\b|\beval\s*\(|:\s*any\b|\bas\s+any\b";
+Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Name -notmatch "\.test\." } | Select-String -Pattern $pattern
+Get-ChildItem -Path src -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -First 5 -ErrorAction SilentlyContinue) -match "'use client'" } | Select-String -Pattern "@supabase/|shared/supabase|supabase\.auth|createClient"
+git status --short -- supabase/ next.config.ts package.json '.env*' src/features/calificaciones/schemas/calificaciones.schema.ts
 ```
-Salida exacta (exit code `0`):
-```text
-=== IMPORTS SUPABASE EN COMPONENTES S6 ===
-=== INTEGRIDAD ARCHIVOS PROTEGIDOS ===
-```
-*(0 coincidencias y 0 archivos modificados; confirmado igualmente con `git diff --stat -- src/shared/ui/BottomNav.tsx next.config.ts package.json supabase/schema.sql supabase/storage_policies.sql`, salida vacía, exit code `0`).*
+Resultados observados (exit code `0`):
+- **Patrones prohibidos en código de producción `src/` (excluyendo `*.test.*`):** `0` coincidencias (`SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()`, `.env.local`, `dangerouslySetInnerHTML`, `innerHTML`, `eval(`, `: any`, `as any`).
+- **Imports Supabase en componentes `'use client'`:** `0` coincidencias de `@supabase/`, `supabase.auth` o `createClient`. Las únicas 2 coincidencias de `shared/supabase` son `src/app/(dashboard)/LogoutButton.tsx:5` y `src/app/(dashboard)/OfflineQueueBridge.tsx:4`, ambas importando exclusivamente la cola local `offlineQueue` (sin cliente Supabase). Ningún componente modificado en S6.1 importa `shared/supabase`.
+- **Archivos protegidos:** `0` cambios en `supabase/`, `next.config.ts`, `package.json`, `.env*` y `src/features/calificaciones/schemas/calificaciones.schema.ts`.
 
-### 2. Barrido de patrones prohibidos y peligrosos en `src/` (todos los archivos y código de producción)
-Comandos:
-```powershell
-$pattern = "SERVICE_ROLE_KEY|sb_secret_|getPublicUrl|getSession\s*\(|toISOString\(\)\.slice\(0,\s*10\)|(?<![A-Za-z0-9_-])dark:|--color-dark-|@custom-variant\s+dark|\.env\.local|dangerouslySetInnerHTML|\binnerHTML\b|\beval\s*\(|:\s*any\b|\bas\s+any\b";
-Write-Output "=== BARRIDO COMPLETO SRC (ALL FILES) ===";
-Get-ChildItem -Path src -Recurse -File | Select-String -Pattern $pattern | Format-Table Path, LineNumber, Line -AutoSize;
-Write-Output "=== BARRIDO PRODUCCION SRC (EXCLUYENDO *.test.*) ===";
-Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Name -notmatch "\.test\." } | Select-String -Pattern $pattern | Format-Table Path, LineNumber, Line -AutoSize
-```
-Salida exacta (exit code `0`):
-```text
-=== BARRIDO COMPLETO SRC (ALL FILES) ===
-
-Path                                                                               LineNumber Line                     
-----                                                                               ---------- ----                     
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        520       const getPublicU...
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        544             getPublicU...
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        561       expect(getPublic...
-
-
-=== BARRIDO PRODUCCION SRC (EXCLUYENDO *.test.*) ===
-```
-
-### 3. Barrido adicional en todos los componentes `'use client'` S6 y `src/shared/ui`
-Comando:
-```powershell
-Get-ChildItem -Path "src\features\calificaciones", "src\app\(dashboard)\cuenta", "src\app\(dashboard)\clase", "src\features\asistencia\components", "src\features\carga-academica\components", "src\shared\ui" -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -First 5) -match "'use client'" } | Select-String -Pattern "@supabase/|shared/supabase" | Format-Table Path, LineNumber, Line -AutoSize
-```
-Salida exacta (exit code `0`): `0` coincidencias (salida vacía).
-
-## Próximo paso
-- Proceder con Fase 4 (`04-testing`) para cubrir pruebas unitarias y de validación de dominio S6 (`calculoNotas`, `csvNotas`, esquemas Zod de `calificaciones`, `calificaciones.service` y `ConfiguracionAcademicaCard` / `PlanillaCalificacionesView`).
+## Verificación puntual post-ajuste UI en `/auditoria`
+- **Archivos revisados:** `src/features/auditoria/components/AuditoriaView.tsx`, `src/app/(dashboard)/auditoria/actions.ts`, `git diff -- src/features/auditoria/components/AuditoriaView.tsx` y `git status --short`.
+- **Resultado del ajuste en `AuditoriaView.tsx`:** El diff mantiene únicamente el selector `<select id="tipo-csv">` (incluyendo `CSV Calificaciones`) y `handleDescargarCsv`, retirando el botón duplicado `CSV Calificaciones`; sin cambios en lógica de seguridad, consultas ni exportación CSV (`generarCsvCalificaciones` / `generarCsvConsolidado`).
+- **Aislamiento `'use client'`:** `0` coincidencias de `@supabase/`, `supabase.auth` o `createClient` en componentes `'use client'` (solo `LogoutButton.tsx` y `OfflineQueueBridge.tsx` importan `offlineQueue` desde `@/shared/supabase/offlineQueue`).
+- **Tokens modo claro exclusivo:** `0` coincidencias de `dark:`, `--color-dark-` ni `@custom-variant dark` en `src/` (excluyendo `*.test.*`).
+- **Saneamiento de errores en `src/app/(dashboard)/auditoria/actions.ts`:** Confirmado `toSafeUserMessage` en `catch` (`líneas 230-238`), junto con `FiltroAuditoriaSchema.safeParse` y `supabase.auth.getUser()`.
+- **Integridad de backend/tests/config:** `0` cambios en `supabase/`, `next.config.ts`, `package.json`, `.env*` ni en tests existentes (`*.test.*` modificados: `0`; solo figuran como `??` los tests nuevos de S6.1 `auditoria-calificaciones.test.ts` y `normalizarEntradaNota.test.ts`). Los archivos `auditoria.repository.ts`, `auditoria.schema.ts`, `auditoria.service.ts` y `csvExport.ts` corresponden únicamente a los cambios ya auditados en S6.1.
+- **Veredicto post-ajuste:** ✅ Sin regresiones de seguridad (`ALTA: 0`, `MEDIA: 0`, `BAJA: 2` ya registradas).

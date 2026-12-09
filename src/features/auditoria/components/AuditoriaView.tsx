@@ -20,6 +20,7 @@ import {
 import {
   construirNombreArchivoCsv,
   generarCsvAsistencias,
+  generarCsvCalificaciones,
   generarCsvConsolidado,
   generarCsvObservaciones,
   generarCsvPlaneaciones,
@@ -31,7 +32,11 @@ import type {
   ReporteAuditoriaDTO,
 } from './types';
 
-type TabAuditoria = 'ASISTENCIAS' | 'OBSERVACIONES' | 'PLANEACIONES';
+type TabAuditoria =
+  | 'ASISTENCIAS'
+  | 'OBSERVACIONES'
+  | 'PLANEACIONES'
+  | 'CALIFICACIONES';
 
 function formatearFechaCorta(fecha: string): string {
   if (!esFechaAulaValida(fecha)) {
@@ -248,6 +253,9 @@ export function AuditoriaView({
       case 'PLANEACIONES':
         contenidoCsv = generarCsvPlaneaciones(planeacionesParaCsv);
         break;
+      case 'CALIFICACIONES':
+        contenidoCsv = generarCsvCalificaciones(reporte.calificaciones);
+        break;
       case 'CONSOLIDADO':
       default:
         contenidoCsv = generarCsvConsolidado({
@@ -256,6 +264,8 @@ export function AuditoriaView({
           asistencias: reporte.asistencias,
           observaciones: reporte.observaciones,
           planeaciones: planeacionesParaCsv,
+          calificaciones: reporte.calificaciones,
+          metricasCalificaciones: reporte.metricasCalificaciones,
         });
         break;
     }
@@ -334,6 +344,7 @@ export function AuditoriaView({
               <option value="ASISTENCIAS">CSV Asistencias</option>
               <option value="OBSERVACIONES">CSV Observaciones</option>
               <option value="PLANEACIONES">CSV Planeaciones</option>
+              <option value="CALIFICACIONES">CSV Calificaciones</option>
             </select>
 
             <button
@@ -564,7 +575,11 @@ export function AuditoriaView({
       ) : null}
 
       {/* Métricas consolidadas */}
-      <ResumenMetricasAuditoria metricas={reporte.metricas} />
+      <ResumenMetricasAuditoria
+        metricas={reporte.metricas}
+        metricasCalificaciones={reporte.metricasCalificaciones}
+        calificacionesDisponibles={reporte.calificacionesDisponibles}
+      />
 
       {/* Pestañas en pantalla */}
       <div
@@ -586,6 +601,10 @@ export function AuditoriaView({
             {
               key: 'PLANEACIONES' as const,
               label: `Planeaciones (${reporte.planeaciones.length})`,
+            },
+            {
+              key: 'CALIFICACIONES' as const,
+              label: `Calificaciones (${reporte.calificaciones.length})`,
             },
           ] satisfies ReadonlyArray<{ key: TabAuditoria; label: string }>
         ).map((tab) => {
@@ -929,6 +948,137 @@ export function AuditoriaView({
                 ) : null}
               </article>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* Sección Calificaciones */}
+      <section
+        aria-label="Detalle de calificaciones"
+        className={
+          tabActiva === 'CALIFICACIONES'
+            ? 'flex flex-col gap-gutter-md'
+            : 'hidden print:flex flex-col gap-gutter-md'
+        }
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+          <h2 className="font-headline text-title-lg text-light-on-surface">
+            Registro de calificaciones ({reporte.calificaciones.length})
+          </h2>
+          <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+            Nota aprobatoria: {reporte.notaAprobatoria.toFixed(1)}
+          </span>
+        </div>
+
+        {!reporte.calificacionesDisponibles ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-pending-amber/40 bg-pending-amber-bg p-gutter-xl text-on-pending-amber-bg flex flex-col gap-gutter-xs"
+          >
+            <p className="font-headline text-title-md">
+              Módulo de calificaciones pendiente de migración SQL
+            </p>
+            <p className="font-body text-body-md">
+              Ejecuta el script{' '}
+              <code className="font-mono text-mono-sm font-semibold">
+                supabase/calificaciones_migration.sql
+              </code>{' '}
+              en Supabase Cloud para consultar y auditar las calificaciones.
+            </p>
+          </div>
+        ) : reporte.calificaciones.length === 0 ? (
+          <div className="rounded-xl border border-light-outline-variant bg-light-surface-container-low p-gutter-xl">
+            <p className="font-body text-body-md text-light-on-surface-variant">
+              No hay calificaciones registradas para los filtros seleccionados.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-light-outline-variant bg-light-surface-container-low overflow-x-auto shadow-sm">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-light-outline-variant bg-light-surface-container">
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Fecha actividad
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Periodo
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Grupo / Materia
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Actividad / %
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    N°
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Estudiante
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right">
+                    Nota
+                  </th>
+                  <th className="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">
+                    Estado
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {reporte.calificaciones.map((item) => {
+                  const aprobado = item.estado_desempeno === 'Aprobado';
+                  return (
+                    <tr key={item.id}>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface whitespace-nowrap tabular-nums">
+                        {item.actividad?.fecha ?? '—'}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant whitespace-nowrap tabular-nums">
+                        {item.actividad ? `P${item.actividad.periodo}` : '—'}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                        <span className="font-label text-label-lg">
+                          {item.carga?.materia ?? 'Materia'}
+                        </span>
+                        {item.carga?.grupo ? (
+                          <span className="text-light-on-surface-variant">
+                            {' '}
+                            · {item.carga.grupo.nombre}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                        <span>{item.actividad?.nombre ?? 'Actividad'}</span>
+                        {item.actividad ? (
+                          <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                            {' '}
+                            ({item.actividad.porcentaje}%)
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                        {formatearNumeroLista(item.estudiante?.numero_lista)}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                        {item.estudiante?.nombre_completo ?? 'Estudiante'}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm text-right font-mono text-body-md font-semibold text-light-on-surface tabular-nums whitespace-nowrap">
+                        {Number(item.nota).toFixed(1)}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full px-gutter-md py-gutter-xs font-label text-label-sm ${
+                            aprobado
+                              ? 'bg-sync-green-bg text-on-sync-green-bg'
+                              : 'bg-absent-red-bg text-on-absent-red-bg'
+                          }`}
+                        >
+                          {aprobado ? 'Aprobado' : 'En riesgo'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

@@ -28,7 +28,13 @@ export const FiltroAuditoriaSchema = z
   });
 
 export const TipoExportacionCsvSchema = z.enum(
-  ['ASISTENCIAS', 'OBSERVACIONES', 'PLANEACIONES', 'CONSOLIDADO'],
+  [
+    'ASISTENCIAS',
+    'OBSERVACIONES',
+    'PLANEACIONES',
+    'CALIFICACIONES',
+    'CONSOLIDADO',
+  ],
   { error: 'El tipo de exportación CSV no es válido.' },
 );
 

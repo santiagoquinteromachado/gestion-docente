@@ -1,7 +1,7 @@
 # STATUS — Tablero de Progreso
 
-## Progreso del Sprint Activo (`S6`)
-`[■■■■■]` Fase 5/5 — Sprint `S6` completado
+## Progreso del Sprint Activo (`S6.1`)
+`[■■■■■]` Fase 5/5 — Mini-sprint S6.1 completado (re-verificado tras ajuste puntual UI en `AuditoriaView.tsx`)
 
 | # | Agente | Estado | Gate | Report |
 |---|---|---|---|---|
@@ -18,11 +18,11 @@
 ## Template Obligatorio para `.agent/reports/NN-<nombre>.md`
 
 ```markdown
-# REPORT — Agente NN: <Nombre> (Sprint S6)
+# REPORT — Agente NN: <Nombre> (Sprint S6.1)
 
 ## Metadatos
 - Estado: ✅ Completado | ❌ Falló | ⏸️ Bloqueado
-- Sprint: S6
+- Sprint: S6.1
 
 ## Archivos creados / modificados
 | Ruta | Acción | Notas |

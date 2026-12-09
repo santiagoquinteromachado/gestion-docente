@@ -1,5 +1,17 @@
 export type EstadoDesempeno = 'SIN_NOTAS' | 'APROBADO' | 'EN_RIESGO';
 
+export const MENSAJE_NOTA_INVALIDA =
+  'Ingresa una nota entre 1.0 y 5.0 (puedes escribir 3.4 o 34).';
+
+export type ResultadoNormalizacionNota =
+  | { ok: true; vacio: true; valor: null; textoNormalizado: '' }
+  | { ok: true; vacio: false; valor: number; textoNormalizado: string }
+  | { ok: false; vacio: false; error: string };
+
+const REGEX_ENTERO_UN_DIGITO = /^[1-5]$/;
+const REGEX_ENTERO_DOS_DIGITOS = /^(?:[1-4][0-9]|50)$/;
+const REGEX_DECIMAL_EXPLICITO = /^(?:[1-4]\.[0-9]|5\.0)$/;
+
 export type ActividadPonderada = {
   id: string;
   porcentaje: number;
@@ -45,6 +57,61 @@ const CIEN_EN_CENTESIMAS = 10_000;
 export function redondearUnDecimal(valor: number): number {
   const redondeado = Math.round((valor + Number.EPSILON) * 10) / 10;
   return redondeado === 0 ? 0 : redondeado;
+}
+
+/**
+ * Normaliza entradas rápidas de nota (`4` -> `4.0`, `34` -> `3.4`, `3,4` -> `3.4`) en escala 1.0–5.0.
+ */
+export function normalizarEntradaNota(
+  valorCrudo: string,
+): ResultadoNormalizacionNota {
+  const limpio = valorCrudo.trim();
+  if (limpio === '') {
+    return {
+      ok: true,
+      vacio: true,
+      valor: null,
+      textoNormalizado: '',
+    };
+  }
+
+  const conPunto = limpio.replace(/,/g, '.');
+
+  if (REGEX_ENTERO_UN_DIGITO.test(conPunto)) {
+    const valor = Number(conPunto);
+    return {
+      ok: true,
+      vacio: false,
+      valor,
+      textoNormalizado: valor.toFixed(1),
+    };
+  }
+
+  if (REGEX_ENTERO_DOS_DIGITOS.test(conPunto)) {
+    const valor = Number(conPunto) / 10;
+    return {
+      ok: true,
+      vacio: false,
+      valor,
+      textoNormalizado: valor.toFixed(1),
+    };
+  }
+
+  if (REGEX_DECIMAL_EXPLICITO.test(conPunto)) {
+    const valor = Number(conPunto);
+    return {
+      ok: true,
+      vacio: false,
+      valor,
+      textoNormalizado: valor.toFixed(1),
+    };
+  }
+
+  return {
+    ok: false,
+    vacio: false,
+    error: MENSAJE_NOTA_INVALIDA,
+  };
 }
 
 /**

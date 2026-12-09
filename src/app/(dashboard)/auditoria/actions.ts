@@ -137,6 +137,58 @@ function serializarReporteAuditoria(
           }
         : null,
     })),
+    calificaciones: (reporte.calificaciones ?? []).map((c) => ({
+      id: c.id,
+      actividad_id: c.actividad_id,
+      estudiante_id: c.estudiante_id,
+      nota: Number(c.nota),
+      updated_at: c.updated_at,
+      nota_aprobatoria: Number(c.nota_aprobatoria),
+      estado_desempeno: c.estado_desempeno,
+      estudiante: c.estudiante
+        ? {
+            id: c.estudiante.id,
+            numero_lista: c.estudiante.numero_lista,
+            nombre_completo: c.estudiante.nombre_completo,
+            grupo_id: c.estudiante.grupo_id,
+          }
+        : null,
+      actividad: c.actividad
+        ? {
+            id: c.actividad.id,
+            asignacion_id: c.actividad.asignacion_id,
+            periodo: Number(c.actividad.periodo),
+            nombre: c.actividad.nombre,
+            porcentaje: Number(c.actividad.porcentaje),
+            fecha: c.actividad.fecha,
+          }
+        : null,
+      carga: c.carga
+        ? {
+            id: c.carga.id,
+            materia: c.carga.materia,
+            color_hex: c.carga.color_hex,
+            grupo_id: c.carga.grupo_id,
+            grupo: c.carga.grupo
+              ? {
+                  id: c.carga.grupo.id,
+                  nombre: c.carga.grupo.nombre,
+                  anio_lectivo: c.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    })),
+    metricasCalificaciones: reporte.metricasCalificaciones
+      ? { ...reporte.metricasCalificaciones }
+      : {
+          total: 0,
+          aprobadas: 0,
+          enRiesgo: 0,
+          promedioGeneral: null,
+        },
+    calificacionesDisponibles: reporte.calificacionesDisponibles ?? true,
+    notaAprobatoria: reporte.notaAprobatoria ?? 3.0,
   };
 }
 
@@ -169,7 +221,7 @@ export async function consultarAuditoriaAction(
   try {
     const reporte = await createAuditoriaService(
       supabase,
-    ).consultarReporteAuditoria(parsed.data);
+    ).consultarReporteAuditoria(parsed.data, { incluirCalificaciones: true });
 
     return {
       ok: true,

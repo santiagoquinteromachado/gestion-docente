@@ -4,7 +4,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto | Plataforma de Gestión Docente (`gestion-docente`) |
-| Sprint activo | `S5` |
+| Sprint activo | `S6.1` |
 | Fase actual | `SPRINT_DONE` |
 | Último agente completado | `05-qa-integration` |
 | Blocker activo | `ninguno` |
@@ -34,7 +34,8 @@
 | `asistencia` | ✅ | ✅ | ✅ | ✅ | ✅ | S2 |
 | `observador` | ✅ | ✅ | ✅ | ✅ | ✅ | S2–S5 |
 | `planeacion` | ✅ | ✅ | ✅ | ✅ | ✅ | S3–S5 |
-| `auditoria` | ✅ | ✅ | ✅ | ✅ | ✅ | S4 |
+| `auditoria` | ✅ | ✅ | ✅ | ✅ | ✅ | S4, S6.1 |
+| `calificaciones` | ✅ | ✅ | ✅ | ✅ | ✅ | S6, S6.1 |
 
 ## 5. Decisiones Arquitectónicas
 - `[AGENTE-00]` Vertical Slice en `src/features/` + rutas delgadas en `src/app/`.
@@ -53,6 +54,8 @@
 - `[S4-STORAGE]` Adjuntos privados en `planeaciones.recursos_urls` (bucket `'guias'`, MIME PDF/JPG/PNG/WebP, máx. 5 MB, prefijo `${docenteId}/planeaciones/${planeacionId}/...`, Signed URLs temporales sin `getPublicUrl`, subida vía Route Handler `/api/planeacion/guias` para soportar 5 MB sin modificar `next.config.ts`).
 - `[S5-IA]` Cliente REST nativo `src/shared/ai/geminiClient.ts` (`fetch` + `x-goog-api-key` + `AbortSignal.timeout(15000)` + Zod + `DomainError`, sin nuevas dependencias npm), `sanitizarPiiEstudiante.ts` para protección de menores y flujo Human-in-the-Loop estricto en `/planeacion` (`justificacion_ia`) y `/pendientes` (`detalle_formal`).
 - `[S5-VERCEL]` Ajuste del límite máximo de guías privadas de `5 MB` a `4 MB` (`4 * 1024 * 1024`) para prevenir `413 Content Too Large` en Vercel Serverless (techo 4.5 MB).
+- `[S6-CALIFICACIONES]` Migración SQL idempotente `supabase/calificaciones_migration.sql` (`configuracion_academica`, `actividades_evaluativas`, `calificaciones` con RLS `auth.uid() = docente_id`), nuevo slice `src/features/calificaciones/` (escala `1.0–5.0` máx. 1 decimal, tope `100%` por periodo, CSV seguro reutilizando `csvExport.ts`), configuración en `/cuenta`, indicador discreto en `TarjetaCargaAcademica` y pestañas **Asistencia | Calificaciones** en `/clase/[asignacionId]` sin modificar `BottomNav`.
+- `[S6.1-UX-AUDITORIA]` Mini-sprint de pulido UX y extensión de auditoría sin cambios SQL (`supabase/`, `next.config.ts` y `package.json` intactos): (1) entrada inteligente de notas (`normalizarEntradaNota`: `3,4`/`34`/`4` -> `3.4`/`4.0` con error descriptivo inline y `NotaSchema` intacto), (2) exportación `"CSV Calificaciones"` y sección/métricas de calificaciones en `/auditoria`, (3) bandeja de pendientes descartable en `/` con persistencia SSR-safe en `localStorage` (`gd_bandeja_inicio_oculta`) y chip de reapertura en escritorio.
 
 ## 6. Registro de Blockers
 *(Ninguno por ahora)*

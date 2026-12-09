@@ -4,10 +4,22 @@ import { redirect } from 'next/navigation';
 import type {
   MateriaActivaChip,
   ObservacionSalonItem,
+  TabSalon,
 } from '@/features/asistencia/components/types';
 import { createAsistenciaService } from '@/features/asistencia/services/asistencia.service';
+import type { PlanillaPeriodoDTO } from '@/features/calificaciones/components/types';
+import {
+  CANTIDAD_PERIODOS_DEFAULT,
+  NOTA_APROBATORIA_DEFAULT,
+} from '@/features/calificaciones/schemas/calificaciones.schema';
+import {
+  createCalificacionesService,
+  esErrorTablaNoMigrada,
+} from '@/features/calificaciones/services/calificaciones.service';
+import { calcularResumenMateriaPeriodo } from '@/features/calificaciones/services/calculoNotas';
 import { createCargaAcademicaService } from '@/features/carga-academica/services/carga-academica.service';
 import { createObservadorService } from '@/features/observador/services/observador.service';
+import { isDomainError } from '@/shared/errors/DomainError';
 import { createClient } from '@/shared/supabase/server';
 import {
   esFechaAulaValida,
@@ -59,12 +71,38 @@ function ErrorSalonCard() {
   );
 }
 
+function esMigracionCalificacionesPendiente(error: unknown): boolean {
+  if (esErrorTablaNoMigrada(error)) {
+    return true;
+  }
+  return (
+    isDomainError(error) &&
+    error.message.includes('migración de calificaciones')
+  );
+}
+
+function resolverPeriodoInicial(
+  periodoParam: string | undefined,
+  maxPeriodos: number,
+): number {
+  if (!periodoParam) return 1;
+  const parsed = Number(periodoParam);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= maxPeriodos) {
+    return parsed;
+  }
+  return 1;
+}
+
 async function SalonContenido({
   asignacionId,
   fechaParam,
+  tabParam,
+  periodoParam,
 }: {
   asignacionId: string;
   fechaParam?: string;
+  tabParam?: string;
+  periodoParam?: string;
 }) {
   const supabase = await createClient();
   const {
@@ -80,22 +118,111 @@ async function SalonContenido({
       ? fechaParam
       : obtenerFechaAulaHoy();
 
+  const tabInicial: TabSalon =
+    tabParam === 'calificaciones' ? 'calificaciones' : 'asistencia';
+
   const asistenciaService = createAsistenciaService(supabase);
   const observadorService = createObservadorService(supabase);
   const cargaService = createCargaAcademicaService(supabase);
+  const calificacionesService = createCalificacionesService(supabase);
 
   let contexto;
   let observacionesRaw;
   let resumenDashboard;
+  let configuracion = {
+    cantidad_periodos: CANTIDAD_PERIODOS_DEFAULT as 3 | 4,
+    nota_aprobatoria: NOTA_APROBATORIA_DEFAULT,
+  };
 
   try {
-    [contexto, observacionesRaw, resumenDashboard] = await Promise.all([
-      asistenciaService.obtenerContextoSalon(asignacionId, fechaOperativa),
-      observadorService.listarObservacionesDelDia(asignacionId, fechaOperativa),
-      cargaService.obtenerResumenDashboard(),
-    ]);
+    [contexto, observacionesRaw, resumenDashboard, configuracion] =
+      await Promise.all([
+        asistenciaService.obtenerContextoSalon(asignacionId, fechaOperativa),
+        observadorService.listarObservacionesDelDia(
+          asignacionId,
+          fechaOperativa,
+        ),
+        cargaService.obtenerResumenDashboard(),
+        calificacionesService.obtenerConfiguracionAcademica(),
+      ]);
   } catch {
     return <ErrorSalonCard />;
+  }
+
+  const periodoInicial = resolverPeriodoInicial(
+    periodoParam,
+    configuracion.cantidad_periodos,
+  );
+
+  let calificacionesDisponibles = true;
+  let initialPlanilla: PlanillaPeriodoDTO;
+
+  try {
+    const planilla = await calificacionesService.obtenerPlanillaPeriodo(
+      asignacionId,
+      periodoInicial,
+    );
+
+    initialPlanilla = {
+      configuracion: planilla.configuracion,
+      asignacionId: planilla.carga.id,
+      materia: planilla.carga.materia,
+      grupoNombre: planilla.carga.grupo?.nombre ?? 'Sin grupo',
+      periodo: planilla.periodo,
+      estudiantes: planilla.estudiantes.map((est) => ({
+        id: est.id,
+        numero_lista: est.numero_lista,
+        nombre_completo: est.nombre_completo,
+      })),
+      actividades: planilla.actividades.map((act) => ({
+        id: act.id,
+        asignacion_id: act.asignacion_id,
+        periodo: act.periodo,
+        nombre: act.nombre,
+        porcentaje: act.porcentaje,
+        fecha: act.fecha,
+        created_at: act.created_at,
+      })),
+      calificaciones: planilla.calificaciones.map((cal) => ({
+        id: cal.id,
+        actividad_id: cal.actividad_id,
+        estudiante_id: cal.estudiante_id,
+        nota: cal.nota,
+        updated_at: cal.updated_at,
+      })),
+      resumen: planilla.resumen,
+    };
+  } catch (error) {
+    if (!esMigracionCalificacionesPendiente(error)) {
+      return <ErrorSalonCard />;
+    }
+
+    calificacionesDisponibles = false;
+    const estudiantesFallback = contexto.estudiantes.map((est) => ({
+      id: est.estudiante_id,
+      numero_lista: est.numero_lista,
+      nombre_completo: est.nombre_completo,
+    }));
+
+    initialPlanilla = {
+      configuracion: {
+        cantidad_periodos: CANTIDAD_PERIODOS_DEFAULT,
+        nota_aprobatoria: NOTA_APROBATORIA_DEFAULT,
+      },
+      asignacionId: contexto.carga.id,
+      materia: contexto.carga.materia,
+      grupoNombre: contexto.carga.grupo?.nombre ?? 'Sin grupo',
+      periodo: periodoInicial,
+      estudiantes: estudiantesFallback,
+      actividades: [],
+      calificaciones: [],
+      resumen: calcularResumenMateriaPeriodo({
+        estudiantesIds: estudiantesFallback.map((est) => est.id),
+        actividades: [],
+        calificaciones: [],
+        notaAprobatoria: NOTA_APROBATORIA_DEFAULT,
+      }),
+    };
   }
 
   const cargaInfo = {
@@ -134,6 +261,9 @@ async function SalonContenido({
       materiasActivas={materiasActivas}
       initialEstudiantes={contexto.estudiantes}
       initialObservaciones={observaciones}
+      initialTab={tabInicial}
+      calificacionesDisponibles={calificacionesDisponibles}
+      initialPlanilla={initialPlanilla}
     />
   );
 }
@@ -143,14 +273,19 @@ export default async function SalonClasePage({
   searchParams,
 }: {
   params: Promise<{ asignacionId: string }>;
-  searchParams: Promise<{ fecha?: string }>;
+  searchParams: Promise<{ fecha?: string; tab?: string; periodo?: string }>;
 }) {
   const { asignacionId } = await params;
-  const { fecha } = await searchParams;
+  const { fecha, tab, periodo } = await searchParams;
 
   return (
     <Suspense fallback={<SalonCargando />}>
-      <SalonContenido asignacionId={asignacionId} fechaParam={fecha} />
+      <SalonContenido
+        asignacionId={asignacionId}
+        fechaParam={fecha}
+        tabParam={tab}
+        periodoParam={periodo}
+      />
     </Suspense>
   );
 }

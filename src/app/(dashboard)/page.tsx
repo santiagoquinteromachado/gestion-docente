@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { ConsolaDashboardClient } from '@/features/carga-academica/components/ConsolaDashboardClient';
+import { createCalificacionesService } from '@/features/calificaciones/services/calificaciones.service';
 import { createCargaAcademicaService } from '@/features/carga-academica/services/carga-academica.service';
 import type { ObservacionBandejaItem } from '@/features/observador/components/types';
 import { createObservadorService } from '@/features/observador/services/observador.service';
@@ -41,11 +42,20 @@ async function DashboardContenido() {
 
   const cargaServicio = createCargaAcademicaService(supabase);
   const observadorServicio = createObservadorService(supabase);
+  const calificacionesServicio = createCalificacionesService(supabase);
 
   const [resumen, bandeja] = await Promise.all([
     cargaServicio.obtenerResumenDashboard(),
     observadorServicio.obtenerBandejaObservaciones({ solo_pendientes: true }),
   ]);
+
+  const idsCargasActivas = resumen.cargas
+    .filter((c) => c.activa)
+    .map((c) => c.id);
+  const resumenCalificacionesPorAsignacion =
+    await calificacionesServicio.obtenerResumenDashboardPorAsignacion(
+      idsCargasActivas,
+    );
 
   const observacionesPendientes: ObservacionBandejaItem[] =
     bandeja.observaciones.map((obs) => ({
@@ -92,6 +102,7 @@ async function DashboardContenido() {
       fechaOperativa={fechaOperativa}
       observacionesPendientes={observacionesPendientes}
       totalPendientes={bandeja.totalPendientes}
+      resumenCalificacionesPorAsignacion={resumenCalificacionesPorAsignacion}
     />
   );
 }

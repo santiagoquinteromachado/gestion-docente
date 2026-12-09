@@ -1,128 +1,88 @@
-# REPORT — Agente 03: Security / RLS Auditor (Sprint S5)
+# REPORT — Agente 03: Security / RLS Auditor (Mini-sprint S6.1)
 
 ## Metadatos
-- Estado: ✅ Completado
-- Sprint: S5
+- Estado: ✅ Aprobado (0 hallazgos ALTA, 0 MEDIA, 2 BAJA no bloqueantes)
+- Sprint: S6.1 (Auditoría de cierre sobre cambios de Agente 01 y Agente 02)
 
 ## Archivos auditados (solo lectura sobre `src/`, `supabase/`, `next.config.ts`, `package.json`)
-| Ruta | Alcance S5 | Notas |
+| Ruta | Alcance S6.1 | Notas |
 |---|---|---|
-| `supabase/schema.sql` | Intacto | 6 tablas con RLS `auth.uid() = docente_id` verificadas sin cambios (`grupos`, `estudiantes`, `carga_academica`, `asistencias`, `observaciones`, `planeaciones`). |
-| `supabase/storage_policies.sql` | Intacto | Buckets privados `'guias'` y `'evidencias'` y políticas idempotentes sin cambios. |
-| `next.config.ts` / `package.json` | Intactos | Sin cambios en configuración ni dependencias externas. |
-| `src/shared/ai/geminiClient.ts` | Auditado | Cliente REST server-only con guarda `typeof window !== 'undefined'`, `GEMINI_API_KEY` en header `x-goog-api-key`, `AbortSignal.timeout(15000)`, validación Zod `GeminiGenerateContentResponseSchema.safeParse` y errores saneados con `DomainError`. |
-| `src/shared/ai/sanitizarPiiEstudiante.ts` | Auditado | Redacción PII de menores: correos, documentos explícitos, teléfonos de 7–15 dígitos (preservando fechas `YYYY-MM-DD`) y nombres/alias completos y por tokens insensibles a tildes/diacríticos con fronteras Unicode y colapso de marcador. |
-| `src/features/planeacion/schemas/planeacion.schema.ts` | Auditado | `MAX_TAMANO_GUIA_BYTES = 4 * 1024 * 1024` (4 MB), mensaje de error actualizado a `4 MB`, `GenerarJustificacionIaSchema`. |
-| `src/features/planeacion/services/guiasStorage.ts` | Auditado | `validarArchivoGuia` valida `MAX_TAMANO_GUIA_BYTES` (`4 MB`). |
-| `src/features/planeacion/services/planeacion.service.ts` | Auditado | `subirGuiaPlaneacion` valida `4 MB`; `generarJustificacionIa` usa `requireDocenteId`, `cargaRepo.findByIdWithGrupo(datos.asignacion_id, docenteId)` y Human-in-the-Loop estricto (solo lectura). |
-| `src/features/carga-academica/repositories/carga.repository.ts` | Auditado | `findByIdWithGrupo` filtra por `.eq('id', id).eq('docente_id', docenteId)`. |
-| `src/app/api/planeacion/guias/route.ts` | Auditado | Valida `auth.getUser()`, `MAX_TAMANO_GUIA_BYTES` (`4 MB`) y sanea errores con `DomainError` + `toSafeUserMessage`. |
-| `src/app/(dashboard)/planeacion/actions.ts` | Auditado | `generarJustificacionIaAction` valida con `GenerarJustificacionIaSchema.safeParse`, `getClienteAutenticado()` (`auth.getUser()`) y `toSafeUserMessage` sin persistir en BD. |
-| `src/app/(dashboard)/planeacion/PlaneacionBridge.tsx` | Auditado | `'use client'` sin imports de Supabase; expone `generarJustificacionIaAction`. |
-| `src/features/planeacion/components/TarjetaPlaneacion.tsx` | Auditado | `'use client'` sin imports de Supabase; límite UI y mensajes actualizados a `4 MB`. |
-| `src/features/planeacion/components/FormularioPlaneacionModal.tsx` | Auditado | `'use client'` sin imports de Supabase; botón IA controlado por `useEstadoConexion()`, actualiza únicamente estado local del `textarea` con aviso de revisión humana. |
-| `src/features/observador/schemas/observacion.schema.ts` | Auditado | `SugerirDetalleFormalIaSchema` (`id` UUID, `categoria` opcional, `borrador_actual` máx 2000). |
-| `src/features/observador/repositories/observador.repository.ts` | Auditado | `findByIdConContexto` filtra por `.eq('id', id).eq('docente_id', docenteId)`. |
-| `src/features/observador/services/observador.service.ts` | Auditado | `sugerirDetalleFormalConIa` aplica `requireDocenteId`, `findByIdConContexto`, bloqueo a `anulada`, `sanitizarPiiEstudiante` sobre `nota_rapida` y `borrador_actual`, sin incluir `nombre_completo`, `numero_lista` ni `estudiante_id` en el prompt, y sin mutar BD ni `revisada_en_pc`. |
-| `src/app/(dashboard)/pendientes/actions.ts` | Auditado | `sugerirDetalleFormalIaAction` valida con `safeParse`, `getClienteAutenticado()` (`auth.getUser()`) y `toSafeUserMessage` sin mutar BD ni revalidar. |
-| `src/features/observador/components/BandejaRevisionPcView.tsx` | Auditado | `'use client'` sin imports de Supabase; botón IA controlado por `useEstadoConexion()`, coloca la sugerencia en el estado del editor para revisión manual antes de guardar. |
-| `src/shared/ui/useEstadoConexion.ts` | Auditado | Hook `'use client'` SSR-safe (`typeof window === 'undefined'`, `typeof navigator !== 'undefined'`), sin imports de Supabase. |
+| `src/features/calificaciones/services/calculoNotas.ts` | Auditado | `normalizarEntradaNota` valida entrada rápida (`1`–`5`, `10`–`50`, `1.0`–`5.0` máx. 1 decimal) de forma pura y determinista. |
+| `src/features/calificaciones/schemas/calificaciones.schema.ts` | Intacto | Verificado vía `git status --short`: sin cambios en S6.1; `NotaSchema` mantiene rango servidor `1.0–5.0` con máximo 1 decimal (`finite`, `min(1.0)`, `max(5.0)`, `refine`). |
+| `src/features/calificaciones/components/PlanillaCalificacionesView.tsx` | Auditado | `'use client'` sin imports de Supabase; normaliza notas en cliente con `normalizarEntradaNota`, delega persistencia a Server Actions y exporta CSV vía `generarCsvPlanillaNotas` (`generarCsvSeguro`). |
+| `src/features/auditoria/schemas/auditoria.schema.ts` | Auditado | `FiltroAuditoriaSchema` valida fechas `YYYY-MM-DD`, UUIDs opcionales (`grupoId`, `asignacionId`, `estudianteId`), búsqueda (`max(120)`) y `fechaInicio <= fechaFin`; `TipoExportacionCsvSchema` restringe los 5 tipos CSV permitidos; no acepta `docente_id`. |
+| `src/features/auditoria/repositories/auditoria.repository.ts` | Auditado | Todas las consultas (`grupos`, `carga_academica`, `estudiantes`, `asistencias`, `observaciones`, `planeaciones`, `configuracion_academica`, `actividades_evaluativas`, `calificaciones`) filtran con `.eq('docente_id', docenteId)`. Manejo seguro de tabla ausente (`42P01`/`PGRST205`) en `esErrorTablaFaltante`. |
+| `src/features/auditoria/services/auditoria.service.ts` | Auditado | `obtenerCatalogosAuditoria` y `consultarReporteAuditoria` exigen `requireDocenteId(supabase)` (`auth.getUser()`), validan entradas con `parseOrThrow(FiltroAuditoriaSchema, input)` y verifican pertenencia de `grupoId`, `asignacionId` y `estudianteId` al docente autenticado. |
+| `src/features/auditoria/services/csvExport.ts` | Auditado | `generarCsvCalificaciones` y `generarCsvConsolidado` pasan todas sus celdas por `generarCsvSeguro` -> `escaparCeldaCsv`: BOM UTF-8 (`\uFEFF`), RFC 4180 (`"`, `,`, `\r`, `\n` + `\r\n`) y neutralización anti CSV/Formula Injection (`FORMULA_INJECTION_REGEX = /^(?:[=+\-@\t\r]|\s+[=+\-@])/`). |
+| `src/app/(dashboard)/auditoria/page.tsx` | Auditado | Server Component autenticado con `supabase.auth.getUser()` (redirige a `/login` si `!user`); serializa `ReporteAuditoriaDTO` explícitamente sin exponer `docente_id`. |
+| `src/app/(dashboard)/auditoria/actions.ts` | Auditado | `'use server'`; `consultarAuditoriaAction` valida con `FiltroAuditoriaSchema.safeParse`, exige `supabase.auth.getUser()`, serializa DTO sin `docente_id` y sanea excepciones con `toSafeUserMessage` (`DomainError`). |
+| `src/features/auditoria/components/types.ts` | Auditado | Tipos DTO puros sin `docente_id` ni dependencias de Supabase. |
+| `src/features/auditoria/components/ResumenMetricasAuditoria.tsx` | Auditado | `'use client'` sin imports de Supabase; presenta métricas agregadas incluyendo tarjeta de `Calificaciones` con fallback si `!calificacionesDisponibles`. |
+| `src/features/auditoria/components/AuditoriaView.tsx` | Auditado | `'use client'` sin imports de Supabase; valida filtros con `FiltroAuditoriaSchema.safeParse` antes de consultar; enlaces de planeación provienen de `normalizarRecursosUrls` (`protocol: /^https?$/`). |
+| `src/features/observador/components/BandejaPendientesPanel.tsx` | Auditado | Componente presentacional sin acceso a `localStorage` ni imports de Supabase; agrega botón opcional `onCerrar`. |
+| `src/features/carga-academica/components/ConsolaDashboardClient.tsx` | Auditado | `'use client'` sin imports de Supabase; acceso SSR-safe a `window.localStorage` (`useEffect` + `try/catch`) usando únicamente la clave booleana `gd_bandeja_inicio_oculta` (0 PII/tokens). |
+| `src/app/(dashboard)/LogoutButton.tsx` | Auditado | *(Nota: reside en `src/app/(dashboard)/LogoutButton.tsx`, no en `src/shared/ui/`)* Ejecuta `offlineQueue.clear()`, elimina toda clave `localStorage` con prefijo `gd_` (incluyendo `gd_bandeja_inicio_oculta` y `gd_offline_queue_v1`) con guarda `typeof window === 'undefined'` y llama `signOutAction()` (`supabase.auth.signOut()`). |
 
 ## Hallazgos por severidad
 
 | Severidad (ALTA/MEDIA/BAJA) | Archivo:Línea | Hallazgo | Corrección requerida |
 |---|---|---|---|
-| — | — | Ningún hallazgo de seguridad de severidad ALTA, MEDIA o BAJA en Sprint S5. | Ninguna requerida. |
+| BAJA | `src/features/auditoria/repositories/auditoria.repository.ts:335-352` | En `listarCalificacionesEnRango`, la consulta a `calificaciones` pasa `.in('actividad_id', actividadIds)` en el query string de PostgREST. Aunque está acotada con `.eq('docente_id', docenteId)` (sin fuga entre docentes), un rango histórico muy amplio con cientos/miles de actividades evaluativas podría exceder el límite de longitud de URL (`414 URI Too Long`). | Opcional/futura mejora: particionar `actividadIds` en lotes (p. ej. 100–200 IDs) cuando `actividadIds.length` sea grande. |
+| BAJA | `src/app/(dashboard)/auditoria/page.tsx:46-55` | `AuditoriaContenido` invoca `createAuditoriaService(supabase).consultarReporteAuditoria(...)` sin `try/catch` + `toSafeUserMessage` ni `error.tsx` en `src/app/(dashboard)/auditoria/`. En producción Next.js oculta los detalles técnicos del error, pero un fallo transitorio de BD/red renderizaría la pantalla de error genérica en lugar de un mensaje controlado. | Opcional/futura mejora: añadir un `error.tsx` en el segmento o capturar errores inesperados en `AuditoriaContenido` mostrando un estado de recuperación saneado con `toSafeUserMessage`. |
 
 **Resumen de conteo actual:**
 - **ALTA:** `0`
 - **MEDIA:** `0`
-- **BAJA:** `0`
+- **BAJA:** `2`
 
-### Notas técnicas de revisión (informativas, sin riesgo de seguridad)
-1. **Análisis de casos límite en `src/shared/ai/sanitizarPiiEstudiante.ts`:**
-   - **Normalización Unicode y diacríticos:** Normaliza la entrada con `NFC` (`línea 139`), extrae claves con `NFD` removiendo marcas combinadas (`líneas 41-48`) y construye patrones insensibles a tildes (`a/e/i/o/u/n/c`) escapando metacaracteres de regex (`escaparCaracterRegex`, `línea 50`) con fronteras Unicode `(?<![\p{L}\p{N}_])...(?![\p{L}\p{N}_])` y bandera `giu`.
-   - **Orden de redacción y falsos negativos:** Redacta correos, documentos explícitos (`CC`, `TI`, `NUIP`, `RC`, `documento`, `identificación` con 6+ dígitos) y teléfonos (7–15 dígitos, excluyendo fechas `YYYY-MM-DD`) **antes** de redactar nombres/alias (`líneas 142-154`), evitando que partes numéricas o correos se filtren o rompan el reemplazo.
-   - **Repeticiones y conectores:** Excluye conectores (`de`, `la`, `del`, `el`, etc.) y tokens `< 2` caracteres para evitar reemplazos masivos, y colapsa repeticiones consecutivas de `el estudiante` (`líneas 38-39, 157`). Como trade-off conservador a favor de la privacidad del menor, apellidos que coincidan con sustantivos comunes (ej. *Cruz*, *Luz*, *Mesa*) también se sustituyen por `el estudiante` si aparecen en la nota.
-2. **Nota para Fase 4 (`04-testing`):** En `src/features/planeacion/services/guiasStorage.test.ts:138, 179` (archivo de pruebas, fuera de código de producción) aún figuran comentarios/descripciones con el texto `'5 MB'`; actualizar dichos textos de prueba a `'4 MB'` al ampliar la suite de S5.
+## Checklist de verificaciones S6.1
 
-## Checklist completo de verificaciones S5
+### 1. Validación servidor de notas y cálculos (`calculoNotas.ts` / `calificaciones.schema.ts`)
+- [x] `src/features/calificaciones/schemas/calificaciones.schema.ts` sin cambios en S6.1 (`git status --short` vacío).
+- [x] `NotaSchema` (`calificaciones.schema.ts:20-28`) mantiene validación servidor `1.0–5.0` con máximo 1 decimal, aplicada en `calificaciones.service.ts:372, 419` vía `parseOrThrow`.
+- [x] `normalizarEntradaNota` (`calculoNotas.ts:65-115`) restringe entradas a `1..5`, `10..50` (`/10`) y `1.0..5.0` (1 decimal).
 
-### 1. Confidencialidad de `GEMINI_API_KEY` y ejecución server-only
-- [x] `GEMINI_API_KEY` aparece únicamente en `src/shared/ai/geminiClient.ts:68` (`deps?.apiKey ?? process.env.GEMINI_API_KEY ?? ''`).
-- [x] `0` coincidencias de `NEXT_PUBLIC_GEMINI` en todo `src/`.
-- [x] `0` imports de `geminiClient.ts` en componentes `'use client'` (solo importado en `planeacion.service.ts:4` y `observador.service.ts:5`).
-- [x] La clave se envía en el header HTTP `'x-goog-api-key': apiKey` (`geminiClient.ts:99`), nunca como parámetro `?key=` en la URL (`${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`).
-- [x] Nunca se imprime ni expone `GEMINI_API_KEY`, cabeceras ni cuerpos crudos de error en logs o mensajes (`DomainError` con mensajes genéricos en `401/403`, `429`, timeout y fallos de red).
-- [x] Guarda `typeof window !== 'undefined'` verificada en `geminiClient.ts:61-66` (`FORBIDDEN`).
-- [x] `AbortSignal.timeout(timeoutMs)` con `GEMINI_TIMEOUT_MS = 15_000` (`geminiClient.ts:7, 116`) y validación Zod `GeminiGenerateContentResponseSchema.safeParse(jsonPayload)` (`geminiClient.ts:11-29, 160`).
+### 2. Aislamiento multi-tenant y RLS en Auditoría (`auditoria.repository.ts`, `auditoria.service.ts`)
+- [x] `auditoria.service.ts:337, 346` obtiene `docenteId` exclusivamente con `requireDocenteId(supabase)` (`supabase.auth.getUser()`), sin confiar en IDs del cliente.
+- [x] `auditoria.service.ts:350-391` valida existencia/pertenencia al docente de `grupoId`, `asignacionId` y `estudianteId` contra los catálogos propios del docente.
+- [x] `auditoria.repository.ts` filtra `.eq('docente_id', docenteId)` en todas las tablas consultadas, incluyendo `configuracion_academica` (`línea 271`), `actividades_evaluativas` (`línea 294`) y `calificaciones` (`línea 341`).
+- [x] `esErrorTablaFaltante` (`líneas 89-96`) solo degrada con `calificacionesDisponibles: false` ante códigos `42P01` / `PGRST205`; cualquier otro error de BD se relanza para ser saneado por `toSafeUserMessage` en `actions.ts`.
 
-### 2. Privacidad de menores (PII) en `observador` (`sugerirDetalleFormalConIa`)
-- [x] `sugerirDetalleFormalConIa` (`observador.service.ts:301-378`) **nunca** incluye `nombre_completo`, `numero_lista`, `estudiante_id`, correos, teléfonos ni documentos en `systemInstruction` ni en `userPrompt`.
-- [x] Tanto `observacion.nota_rapida` (`líneas 327-330`) como `datos.borrador_actual` (`líneas 336-338`) pasan obligatoriamente por `sanitizarPiiEstudiante(..., nombreEstudiante)`.
-- [x] Si `notaSaneada.length < 3`, se sustituye por `` `Registro realizado sobre ${MARCADOR_ESTUDIANTE}.` `` (`líneas 331-334`).
-- [x] `sanitizarPiiEstudiante.ts` maneja correctamente repeticiones, alias opcionales, diacríticos NFC/NFD, metacaracteres escapados y fronteras Unicode `(?<![\p{L}\p{N}_])...(?![\p{L}\p{N}_])`.
+### 3. Exportación CSV segura (`csvExport.ts`)
+- [x] `UTF8_BOM = '\uFEFF'` (`línea 11`) aplicado al inicio en `generarCsvSeguro` (`línea 151`).
+- [x] Terminadores CRLF (`\r\n`, `línea 151`) y escape RFC 4180 para `"`, `,`, `\r`, `\n` (`líneas 14, 135-137`).
+- [x] `neutralizarInyeccionFormulaCsv` (`líneas 13, 120-126`) neutraliza valores que inician con `=`, `+`, `-`, `@`, `\t`, `\r` o espacios seguidos de `=`, `+`, `-`, `@` anteponiendo `'`, cubriendo todas las celdas de `generarCsvCalificaciones` (`líneas 305-335`) y `generarCsvConsolidado` (`líneas 337-494`).
+- [x] `construirNombreArchivoCsv` (`líneas 504-513`) sanea fechas eliminando cualquier carácter fuera de `[0-9-]` y mapea el tipo mediante `SLUG_POR_TIPO`.
 
-### 3. Human-in-the-Loop estricto
-- [x] `generarJustificacionIa` (`planeacion.service.ts:536-587`) y `generarJustificacionIaAction` (`planeacion/actions.ts:331-370`) no ejecutan inserciones ni actualizaciones en BD; solo devuelven `{ justificacion }` al editor (`FormularioPlaneacionModal.tsx:258-261`) para revisión manual antes de guardar.
-- [x] `sugerirDetalleFormalConIa` (`observador.service.ts:301-378`) y `sugerirDetalleFormalIaAction` (`pendientes/actions.ts:141-180`) no ejecutan actualizaciones en BD ni marcan `revisada_en_pc = true`; solo devuelven `{ sugerencia }` al editor (`BandejaRevisionPcView.tsx:201-205`) para confirmación manual del docente.
+### 4. Autenticación en Server Component/Actions y manejo de errores (`auditoria/page.tsx`, `auditoria/actions.ts`)
+- [x] `auditoria/page.tsx:37-43` verifica `supabase.auth.getUser()` y redirige a `/login` si `!user`.
+- [x] `auditoria/actions.ts:198-219` valida con `FiltroAuditoriaSchema.safeParse(input)` y autentica con `supabase.auth.getUser()`.
+- [x] `auditoria/actions.ts:230-238` captura errores con `toSafeUserMessage`, evitando filtrar mensajes internos de PostgreSQL/PostgREST al cliente.
+- [x] Tanto `page.tsx` como `actions.ts` mapean DTOs explícitos sin `docente_id`.
 
-### 4. Defensa en profundidad y errores saneados
-- [x] `requireDocenteId(supabase)` (`supabase.auth.getUser()`) verificado en `generarJustificacionIa` (`planeacion.service.ts:541`) y `sugerirDetalleFormalConIa` (`observador.service.ts:306`).
-- [x] `supabase.auth.getUser()` verificado en `planeacion/actions.ts:27`, `pendientes/actions.ts:22`, `planeacion/page.tsx:38`, `pendientes/page.tsx:42` y `api/planeacion/guias/route.ts:34`.
-- [x] Filtro `.eq('docente_id', docenteId)` verificado en `observadorRepo.findByIdConContexto` (`observador.repository.ts:60-75`) y `cargaRepo.findByIdWithGrupo` (`carga.repository.ts:53-66`).
-- [x] Bloqueo de observaciones anuladas en `sugerirDetalleFormalConIa` (`observador.service.ts:319-324`).
-- [x] Validación con `safeParse` y saneamiento de errores mediante `DomainError` + `toSafeUserMessage` en `pendientes/actions.ts`, `planeacion/actions.ts` y `api/planeacion/guias/route.ts`.
+### 5. `localStorage`, SSR-safety y limpieza de sesión
+- [x] `ConsolaDashboardClient.tsx:21, 48-86`: inicializa `bandejaOculta` en `false` durante SSR; lee `window.localStorage.getItem('gd_bandeja_inicio_oculta')` únicamente dentro de `useEffect` (con `try/catch`); no almacena PII, tokens ni datos académicos (solo `'true'`).
+- [x] `LogoutButton.tsx:8-27, 36-42`: invoca `offlineQueue.clear()`, elimina toda clave `gd_` de `window.localStorage` (incluyendo `gd_bandeja_inicio_oculta`) de forma SSR-safe (`typeof window === 'undefined'`) y ejecuta `signOutAction()`.
 
-### 5. Consistencia del límite Vercel `4 MB` (`4 * 1024 * 1024`)
-- [x] `MAX_TAMANO_GUIA_BYTES = 4 * 1024 * 1024` verificado en `planeacion.schema.ts:6`, `guiasStorage.ts:111`, `planeacion.service.ts:362`, `api/planeacion/guias/route.ts:75` y `TarjetaPlaneacion.tsx:186`.
-- [x] `0` coincidencias de `'5 MB'` en código de producción `src/` (excluyendo `*.test.*`).
-
-### 6. Barridos e integridad
-- [x] `0` usos en `src/` de `NEXT_PUBLIC_GEMINI`, `SERVICE_ROLE_KEY`, `sb_secret_`, `getSession()`, `toISOString().slice(0, 10)`, `dark:`, `--color-dark-`, `@custom-variant dark`, `.env.local`, `dangerouslySetInnerHTML`, `innerHTML`, `eval(`, `: any`, `as any`.
-- [x] `0` usos de `getPublicUrl` en código de producción `src/` (únicamente mocks en `guiasStorage.test.ts` que verifican que no se invoca).
-- [x] `0` imports de `@supabase/` o `shared/supabase` en componentes `'use client'` de S5 (`planeacion/components`, `observador/components`, `(dashboard)/planeacion`, `(dashboard)/pendientes`, `shared/ui`).
-- [x] Confirmado vía `git status --short` y `git diff --stat` que `supabase/schema.sql`, `supabase/storage_policies.sql`, `next.config.ts` y `package.json` permanecen intactos.
-
-## Salida exacta de los barridos ejecutados
-
-### 1. Barrido de patrones prohibidos y peligrosos en `src/` (todos los archivos)
-Comando:
+### 6. Escaneo de patrones prohibidos e integridad de archivos protegidos
+Comandos ejecutados:
 ```powershell
-$allSrc = Get-ChildItem -Path src -Recurse -File; Write-Output "=== BARRIDO COMPLETO SRC (ALL FILES) ==="; $allSrc | Select-String -Pattern "NEXT_PUBLIC_GEMINI|SERVICE_ROLE_KEY|sb_secret_|getPublicUrl|getSession\s*\(|toISOString\(\)\.slice\(0,\s*10\)|(?<![A-Za-z0-9_-])dark:|--color-dark-|@custom-variant\s+dark|\.env\.local|:\s*any\b|\bas\s+any\b" | Format-Table Path, LineNumber, Line -AutoSize
+git status --short
+$pattern = "SERVICE_ROLE_KEY|sb_secret_|getPublicUrl|getSession\s*\(|\.env\.local|dangerouslySetInnerHTML|\binnerHTML\b|\beval\s*\(|:\s*any\b|\bas\s+any\b";
+Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Name -notmatch "\.test\." } | Select-String -Pattern $pattern
+Get-ChildItem -Path src -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -First 5 -ErrorAction SilentlyContinue) -match "'use client'" } | Select-String -Pattern "@supabase/|shared/supabase|supabase\.auth|createClient"
+git status --short -- supabase/ next.config.ts package.json '.env*' src/features/calificaciones/schemas/calificaciones.schema.ts
 ```
-Salida exacta (exit code `0`):
-```text
-=== BARRIDO COMPLETO SRC (ALL FILES) ===
+Resultados observados (exit code `0`):
+- **Patrones prohibidos en código de producción `src/` (excluyendo `*.test.*`):** `0` coincidencias (`SERVICE_ROLE_KEY`, `sb_secret_`, `getPublicUrl`, `getSession()`, `.env.local`, `dangerouslySetInnerHTML`, `innerHTML`, `eval(`, `: any`, `as any`).
+- **Imports Supabase en componentes `'use client'`:** `0` coincidencias de `@supabase/`, `supabase.auth` o `createClient`. Las únicas 2 coincidencias de `shared/supabase` son `src/app/(dashboard)/LogoutButton.tsx:5` y `src/app/(dashboard)/OfflineQueueBridge.tsx:4`, ambas importando exclusivamente la cola local `offlineQueue` (sin cliente Supabase). Ningún componente modificado en S6.1 importa `shared/supabase`.
+- **Archivos protegidos:** `0` cambios en `supabase/`, `next.config.ts`, `package.json`, `.env*` y `src/features/calificaciones/schemas/calificaciones.schema.ts`.
 
-Path                                                                               LineNumber Line                     
-----                                                                               ---------- ----                     
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        519       const getPublicU...
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        543             getPublicU...
-C:\proyectos\gestion-docente\src\features\planeacion\services\guiasStorage.test.ts        560       expect(getPublic...
-```
-
-### 2. Barrido en código de producción `src/` (excluyendo `*.test.*`) incluyendo `'5 MB'`
-Comando:
-```powershell
-Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Name -notmatch "\.test\." } | Select-String -Pattern "NEXT_PUBLIC_GEMINI|SERVICE_ROLE_KEY|sb_secret_|getPublicUrl|getSession\s*\(|toISOString\(\)\.slice\(0,\s*10\)|(?<![A-Za-z0-9_-])dark:|--color-dark-|@custom-variant\s+dark|\.env\.local|5\s*MB" | Format-Table Path, LineNumber, Line -AutoSize
-```
-Salida exacta (exit code `0`): `0` coincidencias (salida vacía).
-
-### 3. Ubicación exclusiva de `GEMINI_API_KEY`, aislamiento de componentes `'use client'` S5 e integridad de archivos protegidos
-Comandos:
-```powershell
-Get-ChildItem -Path src -Recurse -File | Select-String -Pattern "GEMINI_API_KEY" | Format-Table Path, LineNumber, Line -AutoSize
-Get-ChildItem -Path "src\features\planeacion\components", "src\features\observador\components", "src\app\(dashboard)\planeacion", "src\app\(dashboard)\pendientes", "src\shared\ui" -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -First 5) -match "'use client'" } | Select-String -Pattern "@supabase/|shared/supabase" | Format-Table Path, LineNumber, Line -AutoSize
-git status --short -- supabase/schema.sql supabase/storage_policies.sql next.config.ts package.json
-```
-Salida exacta (exit code `0`):
-```text
-Path                                                       LineNumber Line                                             
-----                                                       ---------- ----                                             
-C:\proyectos\gestion-docente\src\shared\ai\geminiClient.ts         68   const apiKey = (deps?.apiKey ?? process.env....
-```
-*(0 coincidencias de imports Supabase en componentes `'use client'` S5 y 0 cambios en `supabase/schema.sql`, `supabase/storage_policies.sql`, `next.config.ts` y `package.json`).*
-
-## Próximo paso
-- Proceder con Fase 4 (`04-testing`) cubriendo pruebas unitarias y de seguridad para `geminiClient`, `sanitizarPiiEstudiante`, `planeacion.service.generarJustificacionIa`, `observador.service.sugerirDetalleFormalConIa`, `useEstadoConexion` y actualización de textos de prueba `5 MB` -> `4 MB` en `guiasStorage.test.ts`.
+## Verificación puntual post-ajuste UI en `/auditoria`
+- **Archivos revisados:** `src/features/auditoria/components/AuditoriaView.tsx`, `src/app/(dashboard)/auditoria/actions.ts`, `git diff -- src/features/auditoria/components/AuditoriaView.tsx` y `git status --short`.
+- **Resultado del ajuste en `AuditoriaView.tsx`:** El diff mantiene únicamente el selector `<select id="tipo-csv">` (incluyendo `CSV Calificaciones`) y `handleDescargarCsv`, retirando el botón duplicado `CSV Calificaciones`; sin cambios en lógica de seguridad, consultas ni exportación CSV (`generarCsvCalificaciones` / `generarCsvConsolidado`).
+- **Aislamiento `'use client'`:** `0` coincidencias de `@supabase/`, `supabase.auth` o `createClient` en componentes `'use client'` (solo `LogoutButton.tsx` y `OfflineQueueBridge.tsx` importan `offlineQueue` desde `@/shared/supabase/offlineQueue`).
+- **Tokens modo claro exclusivo:** `0` coincidencias de `dark:`, `--color-dark-` ni `@custom-variant dark` en `src/` (excluyendo `*.test.*`).
+- **Saneamiento de errores en `src/app/(dashboard)/auditoria/actions.ts`:** Confirmado `toSafeUserMessage` en `catch` (`líneas 230-238`), junto con `FiltroAuditoriaSchema.safeParse` y `supabase.auth.getUser()`.
+- **Integridad de backend/tests/config:** `0` cambios en `supabase/`, `next.config.ts`, `package.json`, `.env*` ni en tests existentes (`*.test.*` modificados: `0`; solo figuran como `??` los tests nuevos de S6.1 `auditoria-calificaciones.test.ts` y `normalizarEntradaNota.test.ts`). Los archivos `auditoria.repository.ts`, `auditoria.schema.ts`, `auditoria.service.ts` y `csvExport.ts` corresponden únicamente a los cambios ya auditados en S6.1.
+- **Veredicto post-ajuste:** ✅ Sin regresiones de seguridad (`ALTA: 0`, `MEDIA: 0`, `BAJA: 2` ya registradas).

@@ -19,7 +19,8 @@ function AuditoriaCargando() {
     >
       <div className="h-10 w-64 rounded-md bg-light-surface-container-high" />
       <div className="h-32 rounded-xl border border-light-outline-variant bg-light-surface-container-low" />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+        <div className="h-36 rounded-xl border border-light-outline-variant bg-light-surface-container-low" />
         <div className="h-36 rounded-xl border border-light-outline-variant bg-light-surface-container-low" />
         <div className="h-36 rounded-xl border border-light-outline-variant bg-light-surface-container-low" />
         <div className="h-36 rounded-xl border border-light-outline-variant bg-light-surface-container-low" />
@@ -44,11 +45,14 @@ async function AuditoriaContenido() {
   const rango = obtenerRangoAuditoriaPorDefecto();
   const reporte = await createAuditoriaService(
     supabase,
-  ).consultarReporteAuditoria({
-    fechaInicio: rango.fechaInicio,
-    fechaFin: rango.fechaFin,
-    incluirAnuladas: true,
-  });
+  ).consultarReporteAuditoria(
+    {
+      fechaInicio: rango.fechaInicio,
+      fechaFin: rango.fechaFin,
+      incluirAnuladas: true,
+    },
+    { incluirCalificaciones: true },
+  );
 
   const initialReporte: ReporteAuditoriaDTO = {
     filtros: { ...reporte.filtros },
@@ -171,6 +175,58 @@ async function AuditoriaContenido() {
           }
         : null,
     })),
+    calificaciones: (reporte.calificaciones ?? []).map((c) => ({
+      id: c.id,
+      actividad_id: c.actividad_id,
+      estudiante_id: c.estudiante_id,
+      nota: Number(c.nota),
+      updated_at: c.updated_at,
+      nota_aprobatoria: Number(c.nota_aprobatoria),
+      estado_desempeno: c.estado_desempeno,
+      estudiante: c.estudiante
+        ? {
+            id: c.estudiante.id,
+            numero_lista: c.estudiante.numero_lista,
+            nombre_completo: c.estudiante.nombre_completo,
+            grupo_id: c.estudiante.grupo_id,
+          }
+        : null,
+      actividad: c.actividad
+        ? {
+            id: c.actividad.id,
+            asignacion_id: c.actividad.asignacion_id,
+            periodo: Number(c.actividad.periodo),
+            nombre: c.actividad.nombre,
+            porcentaje: Number(c.actividad.porcentaje),
+            fecha: c.actividad.fecha,
+          }
+        : null,
+      carga: c.carga
+        ? {
+            id: c.carga.id,
+            materia: c.carga.materia,
+            color_hex: c.carga.color_hex,
+            grupo_id: c.carga.grupo_id,
+            grupo: c.carga.grupo
+              ? {
+                  id: c.carga.grupo.id,
+                  nombre: c.carga.grupo.nombre,
+                  anio_lectivo: c.carga.grupo.anio_lectivo,
+                }
+              : null,
+          }
+        : null,
+    })),
+    metricasCalificaciones: reporte.metricasCalificaciones
+      ? { ...reporte.metricasCalificaciones }
+      : {
+          total: 0,
+          aprobadas: 0,
+          enRiesgo: 0,
+          promedioGeneral: null,
+        },
+    calificacionesDisponibles: reporte.calificacionesDisponibles ?? true,
+    notaAprobatoria: reporte.notaAprobatoria ?? 3.0,
   };
 
   return (

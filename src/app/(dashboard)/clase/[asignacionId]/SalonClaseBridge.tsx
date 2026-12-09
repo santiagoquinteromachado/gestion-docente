@@ -8,20 +8,32 @@ import type {
   MateriaActivaChip,
   ObservacionSalonItem,
   SalonAcciones,
+  TabSalon,
 } from '@/features/asistencia/components/types';
 import { VistaSalonClase } from '@/features/asistencia/components/VistaSalonClase';
 import { GuardarPaseListaSchema } from '@/features/asistencia/schemas/asistencia.schema';
 import { encolarAsistenciaOffline } from '@/features/asistencia/services/asistencia.service';
+import type {
+  CalificacionesAcciones,
+  PlanillaPeriodoDTO,
+} from '@/features/calificaciones/components/types';
 import { ObservacionSchema } from '@/features/observador/schemas/observacion.schema';
 import {
   encolarAnulacionObservacionOffline,
   encolarObservacionRapidaOffline,
 } from '@/features/observador/services/observador.service';
 import {
+  actualizarActividadEvaluativaAction,
   anularObservacionAction,
+  crearActividadEvaluativaAction,
   crearObservacionRapidaAction,
+  eliminarActividadEvaluativaAction,
+  eliminarCalificacionAction,
   guardarPaseListaAction,
+  obtenerPlanillaPeriodoAction,
   registrarAsistenciaEstudianteAction,
+  registrarCalificacionAction,
+  registrarCalificacionesLoteAction,
 } from './actions';
 
 function estaNavegadorOffline(): boolean {
@@ -58,6 +70,9 @@ type SalonClaseBridgeProps = {
   materiasActivas: MateriaActivaChip[];
   initialEstudiantes: EstudianteSalonItem[];
   initialObservaciones: ObservacionSalonItem[];
+  initialTab: TabSalon;
+  calificacionesDisponibles: boolean;
+  initialPlanilla: PlanillaPeriodoDTO;
 };
 
 export function SalonClaseBridge({
@@ -66,6 +81,9 @@ export function SalonClaseBridge({
   materiasActivas,
   initialEstudiantes,
   initialObservaciones,
+  initialTab,
+  calificacionesDisponibles,
+  initialPlanilla,
 }: SalonClaseBridgeProps) {
   const router = useRouter();
 
@@ -343,6 +361,16 @@ export function SalonClaseBridge({
     },
   };
 
+  const calificacionesAcciones: CalificacionesAcciones = {
+    obtenerPlanillaPeriodo: obtenerPlanillaPeriodoAction,
+    crearActividadEvaluativa: crearActividadEvaluativaAction,
+    actualizarActividadEvaluativa: actualizarActividadEvaluativaAction,
+    eliminarActividadEvaluativa: eliminarActividadEvaluativaAction,
+    registrarCalificacion: registrarCalificacionAction,
+    registrarCalificacionesLote: registrarCalificacionesLoteAction,
+    eliminarCalificacion: eliminarCalificacionAction,
+  };
+
   return (
     <VistaSalonClase
       carga={carga}
@@ -351,6 +379,10 @@ export function SalonClaseBridge({
       initialEstudiantes={initialEstudiantes}
       initialObservaciones={initialObservaciones}
       acciones={acciones}
+      initialTab={initialTab}
+      calificacionesDisponibles={calificacionesDisponibles}
+      initialPlanilla={initialPlanilla}
+      calificacionesAcciones={calificacionesAcciones}
     />
   );
 }

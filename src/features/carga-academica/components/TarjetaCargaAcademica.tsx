@@ -1,6 +1,10 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AulaIcon } from '@/shared/ui/AulaIcons';
-import type { CargaConGrupoItem } from './types';
+import type {
+  CargaConGrupoItem,
+  ResumenCalificacionTarjeta,
+} from './types';
 
 type PastelStyle = {
   cardBg: string;
@@ -57,11 +61,13 @@ function obtenerEstiloPastel(colorHex: string): PastelStyle {
 type TarjetaCargaAcademicaProps = {
   carga: CargaConGrupoItem;
   cantidadEstudiantes: number;
+  resumenCalificaciones?: ResumenCalificacionTarjeta;
 };
 
 export function TarjetaCargaAcademica({
   carga,
   cantidadEstudiantes,
+  resumenCalificaciones,
 }: TarjetaCargaAcademicaProps) {
   const nombreGrupo = carga.grupo?.nombre ?? 'Sin grupo';
   const etiquetaEstudiantes =
@@ -69,6 +75,34 @@ export function TarjetaCargaAcademica({
       ? '1 estudiante'
       : `${cantidadEstudiantes} estudiantes`;
   const style = obtenerEstiloPastel(carga.color_hex);
+
+  let indicadorCalificaciones: ReactNode = null;
+  if (resumenCalificaciones) {
+    if (resumenCalificaciones.promedioGeneral !== null) {
+      const aprobado =
+        resumenCalificaciones.promedioGeneral >=
+        resumenCalificaciones.notaAprobatoria;
+      indicadorCalificaciones = (
+        <span
+          className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full font-mono text-mono-sm tabular-nums ${
+            aprobado
+              ? 'bg-sync-green-bg text-on-sync-green-bg'
+              : 'bg-absent-red-bg text-on-absent-red-bg'
+          }`}
+        >
+          P{resumenCalificaciones.periodoActivo} · Prom.{' '}
+          {resumenCalificaciones.promedioGeneral.toFixed(1)}
+        </span>
+      );
+    } else if (resumenCalificaciones.totalActividades > 0) {
+      indicadorCalificaciones = (
+        <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full font-mono text-mono-sm tabular-nums bg-light-surface-container-low/90 text-light-on-surface-variant border border-light-outline-variant">
+          P{resumenCalificaciones.periodoActivo} ·{' '}
+          {resumenCalificaciones.totalActividades} act.
+        </span>
+      );
+    }
+  }
 
   return (
     <Link
@@ -102,9 +136,12 @@ export function TarjetaCargaAcademica({
         >
           {carga.materia}
         </h3>
-        <p className="font-body text-body-md text-light-on-surface-variant tabular-nums">
-          {etiquetaEstudiantes}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
+          <p className="font-body text-body-md text-light-on-surface-variant tabular-nums">
+            {etiquetaEstudiantes}
+          </p>
+          {indicadorCalificaciones}
+        </div>
       </div>
     </Link>
   );

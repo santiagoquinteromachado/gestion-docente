@@ -41,6 +41,14 @@ export type ResumenDashboardData = {
   conteoEstudiantesPorGrupo: Record<string, number>;
 };
 
+export type ResumenCalificacionTarjeta = {
+  periodoActivo: number;
+  totalActividades: number;
+  porcentajeConfigurado: number;
+  promedioGeneral: number | null;
+  notaAprobatoria: number;
+};
+
 export type AccionResultado<T> =
   | {
       ok: true;

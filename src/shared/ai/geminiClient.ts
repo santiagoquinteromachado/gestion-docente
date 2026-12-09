@@ -3,7 +3,7 @@ import { DomainError } from '@/shared/errors/DomainError';
 
 export const GEMINI_API_BASE_URL =
   'https://generativelanguage.googleapis.com/v1beta/models';
-export const GEMINI_MODEL_DEFAULT = 'gemini-2.5-flash';
+export const GEMINI_MODEL_DEFAULT = 'gemini-flash-lite-latest';
 export const GEMINI_TIMEOUT_MS = 15_000;
 
 const MODELO_GEMINI_REGEX = /^[a-z0-9._-]{3,64}$/i;

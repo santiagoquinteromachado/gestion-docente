@@ -3,6 +3,11 @@ import { AulaIcon } from '@/shared/ui/AulaIcons';
 import { DocenteAvatar } from '@/shared/ui/DocenteAvatar';
 import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
 import { LogoutButton } from '../LogoutButton';
+import { guardarConfiguracionAcademicaAction } from './actions';
+import {
+  ConfiguracionAcademicaCard,
+  type ConfiguracionAcademicaData,
+} from './ConfiguracionAcademicaCard';
 import { SyncManualButton } from './SyncManualButton';
 
 type CuentaDocenteViewProps = {
@@ -10,6 +15,7 @@ type CuentaDocenteViewProps = {
   gruposCount: number;
   materiasActivasCount: number;
   totalEstudiantes: number;
+  configuracionAcademica: ConfiguracionAcademicaData;
 };
 
 export function CuentaDocenteView({
@@ -17,6 +23,7 @@ export function CuentaDocenteView({
   gruposCount,
   materiasActivasCount,
   totalEstudiantes,
+  configuracionAcademica,
 }: CuentaDocenteViewProps) {
   return (
     <main className="flex-1 min-w-0 px-page-margin md:px-gutter-xl pt-gutter-xl md:py-section pb-24 md:pb-section">
@@ -151,6 +158,12 @@ export function CuentaDocenteView({
             </span>
           </div>
         </section>
+
+        {/* Configuración académica de periodos y nota aprobatoria */}
+        <ConfiguracionAcademicaCard
+          initialConfiguracion={configuracionAcademica}
+          onGuardar={guardarConfiguracionAcademicaAction}
+        />
 
         {/* Cerrar sesión */}
         <section className="flex md:justify-end">
